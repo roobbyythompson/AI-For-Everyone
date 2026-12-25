@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#070706" />
     <meta
       name="description"
-      content="A 2D neural life map. Tap a region, type a note or log a habit, and see how School, Money, Health, and Plans affect each other."
+      content="A 2D neural life map. School, Money, Health, and Plans lead toward a goal you type on the page."
     />
     <title>Life Map</title>
     <link
@@ -24,7 +24,21 @@
       <header class="top">
         <p class="eyebrow">Life Map</p>
         <h1>Network</h1>
-        <p class="hint" id="hint">Tap a node. Open a region to type.</p>
+        <p class="hint" id="hint">Tap a node. The regions lead to your goal.</p>
+        <form class="goal-form" id="goal-form">
+          <label class="field-label" for="goal-input">Ultimate goal</label>
+          <div class="goal-row">
+            <input
+              id="goal-input"
+              name="goal"
+              type="text"
+              maxlength="80"
+              autocomplete="off"
+              placeholder="Your goal"
+            />
+            <button type="submit" class="primary">Save goal</button>
+          </div>
+        </form>
         <p class="echo" id="echo" hidden></p>
       </header>
 
@@ -32,7 +46,7 @@
         <canvas
           id="network"
           class="network"
-          aria-label="2D neural network. Tap School, Money, Health, or Plans."
+          aria-label="2D neural network. Tap School, Money, Health, Plans, or Goal."
         ></canvas>
       </main>
 

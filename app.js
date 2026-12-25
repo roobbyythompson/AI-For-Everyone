@@ -2,6 +2,7 @@
   const STORAGE_KEY = "lifeMap.notes.v1";
   const HABIT_KEY = "lifeMap.habits.v1";
   const ECHO_KEY = "lifeMap.echo.v1";
+  const GOAL_KEY = "lifeMap.goal.v1";
   const REGION_IDS = ["school", "money", "health", "plans"];
   const DEFAULT_HABITS = {
     school: "Study",
@@ -27,60 +28,61 @@
       kicker: "Learning",
       extra:
         "First Model Lab is a finished course project: look at data, clean it, pick clues, teach a model, and test one day.",
-      x: 0.28,
-      y: 0.3,
+      x: 0.22,
+      y: 0.16,
     },
     money: {
       name: "Money",
       kicker: "Choices",
       extra: "",
-      x: 0.72,
-      y: 0.3,
+      x: 0.78,
+      y: 0.16,
     },
     health: {
       name: "Health",
       kicker: "Wellbeing",
       extra: "",
-      x: 0.28,
-      y: 0.7,
+      x: 0.22,
+      y: 0.48,
     },
     plans: {
       name: "Plans",
       kicker: "Next steps",
       extra: "",
-      x: 0.72,
-      y: 0.7,
+      x: 0.78,
+      y: 0.48,
     },
   };
 
+  const goalNode = { id: "goal", x: 0.5, y: 0.84 };
   const hiddenNodes = [
-    { id: "h1", x: 0.5, y: 0.18 },
-    { id: "h2", x: 0.5, y: 0.5 },
-    { id: "h3", x: 0.5, y: 0.82 },
-    { id: "h4", x: 0.14, y: 0.5 },
-    { id: "h5", x: 0.86, y: 0.5 },
-    { id: "h6", x: 0.38, y: 0.5 },
-    { id: "h7", x: 0.62, y: 0.5 },
+    { id: "h1", x: 0.5, y: 0.16 },
+    { id: "h2", x: 0.38, y: 0.34 },
+    { id: "h3", x: 0.62, y: 0.34 },
+    { id: "h4", x: 0.5, y: 0.48 },
+    { id: "h5", x: 0.38, y: 0.66 },
+    { id: "h6", x: 0.62, y: 0.66 },
   ];
   const hiddenEdges = [
     ["school", "h1"],
     ["money", "h1"],
-    ["school", "h4"],
-    ["health", "h4"],
-    ["money", "h5"],
-    ["plans", "h5"],
-    ["health", "h3"],
+    ["school", "h2"],
+    ["health", "h2"],
+    ["money", "h3"],
     ["plans", "h3"],
-    ["school", "h6"],
-    ["health", "h6"],
-    ["money", "h7"],
-    ["plans", "h7"],
-    ["h1", "h2"],
-    ["h2", "h3"],
+    ["h1", "h4"],
+    ["h2", "h4"],
+    ["h3", "h4"],
+    ["health", "h5"],
+    ["plans", "h6"],
+    ["h4", "h5"],
     ["h4", "h6"],
-    ["h6", "h2"],
-    ["h2", "h7"],
-    ["h7", "h5"],
+    ["h5", "goal"],
+    ["h6", "goal"],
+    ["health", "goal"],
+    ["plans", "goal"],
+    ["school", "goal"],
+    ["money", "goal"],
   ];
 
   const canvas = document.getElementById("network");
@@ -108,6 +110,8 @@
   const loadJson = document.getElementById("load-json");
   const toolStatus = document.getElementById("tool-status");
   const regionButtons = Array.from(document.querySelectorAll(".region-btn"));
+  const goalForm = document.getElementById("goal-form");
+  const goalInput = document.getElementById("goal-input");
 
   let activeRegion = null;
   let editingId = null;
@@ -115,6 +119,7 @@
   let notes = loadNotes();
   let habits = loadHabits();
   let echo = loadEcho();
+  let goal = loadGoal();
   let pulseUntil = 0;
   let pulseIds = [];
 
@@ -226,6 +231,35 @@
     return power;
   }
 
+  function loadGoal() {
+    try {
+      const raw = localStorage.getItem(GOAL_KEY);
+      return raw ? String(raw).slice(0, 80) : "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function cleanGoal(value) {
+    return typeof value === "string" ? value.trim().slice(0, 80) : "";
+  }
+
+  function saveGoal(next) {
+    goal = cleanGoal(next);
+    if (goal) {
+      localStorage.setItem(GOAL_KEY, goal);
+    } else {
+      localStorage.removeItem(GOAL_KEY);
+    }
+    if (document.activeElement !== goalInput) {
+      goalInput.value = goal;
+    }
+  }
+
+  function goalLabel() {
+    return goal || "Goal";
+  }
+
   function loadEcho() {
     try {
       const parsed = JSON.parse(localStorage.getItem(ECHO_KEY) || "null");
@@ -233,7 +267,7 @@
         return null;
       }
       return {
-        message: parsed.message.slice(0, 280),
+        message: parsed.message.slice(0, 360),
         affected: Array.isArray(parsed.affected) ? parsed.affected : [],
       };
     } catch (error) {
@@ -313,8 +347,11 @@
       (kind === "habit" && !turningOn) || kind === "note-delete"
         ? " eased too. "
         : " updated too. ";
+    const toward = goal
+      ? " They lead toward " + goal + "."
+      : " They lead toward your goal.";
     saveEcho({
-      message: lead + names + verb + reasons,
+      message: (lead + names + verb + reasons + toward).slice(0, 360),
       affected: affected,
     });
     pulseIds = [regionId].concat(affected);
@@ -351,6 +388,7 @@
     hiddenNodes.forEach(function (node) {
       nodes[node.id] = place(node);
     });
+    nodes.goal = place(goalNode);
     return nodes;
   }
 
@@ -380,9 +418,15 @@
     hiddenEdges.forEach(function (edge) {
       const a = nodes[edge[0]];
       const b = nodes[edge[1]];
-      const regionEnd = REGION_IDS.indexOf(edge[0]) !== -1 ? edge[0] : edge[1];
-      const lit = nodeLit(regionEnd);
-      const hot = pulsing && pulseIds.indexOf(regionEnd) !== -1;
+      const regionEnd =
+        REGION_IDS.indexOf(edge[0]) !== -1
+          ? edge[0]
+          : REGION_IDS.indexOf(edge[1]) !== -1
+            ? edge[1]
+            : null;
+      const towardGoal = edge[0] === "goal" || edge[1] === "goal";
+      const lit = towardGoal ? !activeRegion || Boolean(goal) : nodeLit(regionEnd);
+      const hot = pulsing && (towardGoal || (regionEnd && pulseIds.indexOf(regionEnd) !== -1));
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
@@ -445,6 +489,27 @@
         ctx.fillText(regions[id].name, point.x, point.y - radius - 8);
       }
     });
+
+    const goalPoint = nodes.goal;
+    const goalRadius = height < 140 ? 12 : 18;
+    projectedAnchors.goal = { x: goalPoint.x, y: goalPoint.y };
+    ctx.beginPath();
+    ctx.fillStyle = goal ? "#e7e1d6" : "#c4a574";
+    ctx.arc(goalPoint.x, goalPoint.y, goalRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(231, 225, 214, 0.7)";
+    ctx.lineWidth = 1;
+    ctx.arc(goalPoint.x, goalPoint.y, goalRadius + 4, 0, Math.PI * 2);
+    ctx.stroke();
+    if (height > 150) {
+      ctx.fillStyle = "#e7e1d6";
+      ctx.font = "500 12px Helvetica, Arial, sans-serif";
+      ctx.textAlign = "center";
+      const label = goalLabel();
+      const shown = label.length > 22 ? label.slice(0, 21) + "…" : label;
+      ctx.fillText(shown, goalPoint.x, goalPoint.y - goalRadius - 8);
+    }
   }
 
   function renderLinks() {
@@ -474,7 +539,7 @@
     const y = clientY - rect.top;
     let best = null;
     let bestD = 36;
-    REGION_IDS.forEach(function (id) {
+    REGION_IDS.concat(["goal"]).forEach(function (id) {
       const anchor = projectedAnchors[id];
       if (!anchor) {
         return;
@@ -616,7 +681,7 @@
     app.classList.remove("is-open");
     panel.hidden = true;
     panelActions.hidden = true;
-    hint.textContent = "Tap a node. Open a region to type.";
+    hint.textContent = "Tap a node. The regions lead to your goal.";
     regionButtons.forEach(function (button) {
       button.classList.remove("is-active");
     });
@@ -632,8 +697,9 @@
   function exportData() {
     return {
       app: "life-map",
-      version: 2,
+      version: 3,
       savedAt: new Date().toISOString(),
+      goal: goal,
       notes: notes,
       habits: habits,
       echo: echo,
@@ -652,7 +718,7 @@
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    setStatus("Saved a JSON file of notes and habits.");
+    setStatus("Saved a JSON file of the goal, notes, and habits.");
   }
 
   function applyLoaded(parsed) {
@@ -661,8 +727,15 @@
     }
     const nextNotes = parsed.notes ? cleanNotes(parsed.notes) : null;
     const nextHabits = parsed.habits ? cleanHabits(parsed.habits) : null;
-    if (!nextNotes && !nextHabits) {
-      throw new Error("That file has no notes or habits.");
+    const nextGoal = Object.prototype.hasOwnProperty.call(parsed, "goal")
+      ? cleanGoal(parsed.goal)
+      : null;
+    if (!nextNotes && !nextHabits && nextGoal === null) {
+      throw new Error("That file has no goal, notes, or habits.");
+    }
+    if (nextGoal !== null) {
+      saveGoal(nextGoal);
+      goalInput.value = goal;
     }
     if (nextNotes) {
       notes = nextNotes;
@@ -674,7 +747,7 @@
     }
     if (parsed.echo && typeof parsed.echo.message === "string") {
       saveEcho({
-        message: parsed.echo.message.slice(0, 280),
+        message: parsed.echo.message.slice(0, 360),
         affected: Array.isArray(parsed.echo.affected) ? parsed.echo.affected : [],
       });
     }
@@ -684,12 +757,16 @@
       syncHabitForm();
       renderNotes();
     }
-    setStatus("Loaded notes and habits from the file.");
+    setStatus("Loaded the goal, notes, and habits from the file.");
   }
 
   function bindPointer() {
     canvas.addEventListener("pointerup", function (event) {
       const regionId = hitRegion(event.clientX, event.clientY);
+      if (regionId === "goal") {
+        goalInput.focus();
+        return;
+      }
       if (regionId) {
         showPanel(regionId);
       }
@@ -700,6 +777,20 @@
     button.addEventListener("click", function () {
       showPanel(button.getAttribute("data-region"));
     });
+  });
+
+  goalForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    saveGoal(goalInput.value);
+    goalInput.value = goal;
+    saveEcho({
+      message: goal
+        ? "School, Money, Health, and Plans lead toward " + goal + "."
+        : "School, Money, Health, and Plans lead toward your goal.",
+      affected: REGION_IDS.slice(),
+    });
+    pulseIds = REGION_IDS.concat(["goal"]);
+    pulseUntil = Date.now() + 1600;
   });
 
   closeBtn.addEventListener("click", clearPanel);
@@ -861,6 +952,7 @@
     }
   });
 
+  goalInput.value = goal;
   refreshButtons();
   renderEcho();
   bindPointer();

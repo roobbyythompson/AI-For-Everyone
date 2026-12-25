@@ -74,6 +74,34 @@ h1 {
   letter-spacing: 0.04em;
 }
 
+.goal-form {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.goal-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.goal-row input {
+  width: 100%;
+  min-height: var(--tap);
+  border: 1px solid var(--line);
+  background: rgba(11, 11, 10, 0.92);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  padding: 0 12px;
+}
+
+.goal-row .primary {
+  min-width: 96px;
+  padding: 0 12px;
+}
+
 .hint,
 .echo,
 .privacy,
@@ -325,7 +353,8 @@ h1 {
   }
 
   .app.is-open .hint,
-  .app.is-open .eyebrow {
+  .app.is-open .eyebrow,
+  .app.is-open .goal-form {
     display: none;
   }
 
