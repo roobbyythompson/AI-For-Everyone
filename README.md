@@ -22,11 +22,11 @@ The source is on GitHub: [https://github.com/roobbyythompson/AI-For-Everyone](ht
 
 GitHub's file view does not run the page. On a phone, open this address in Safari or Chrome:
 
-[https://cdn.jsdelivr.net/gh/roobbyythompson/AI-For-Everyone@main/index.html](https://cdn.jsdelivr.net/gh/roobbyythompson/AI-For-Everyone@main/index.html)
+[https://htmlpreview.github.io/?https://github.com/roobbyythompson/AI-For-Everyone/blob/main/index.html](https://htmlpreview.github.io/?https://github.com/roobbyythompson/AI-For-Everyone/blob/main/index.html)
 
-That link loads `index.html` from `main`, along with `styles.css` and `app.js`.
+Wait a few seconds for the preview to load, then tap School, Money, Health, or Plans.
 
-You can also copy those three files onto the phone and open `index.html`, or serve the folder on the same Wi-Fi:
+You can also copy `index.html`, `styles.css`, and `app.js` onto the phone and open `index.html`, or serve the folder on the same Wi-Fi:
 
 ```bash
 python3 -m http.server 8000
