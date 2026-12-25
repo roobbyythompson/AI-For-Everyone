@@ -30,6 +30,8 @@
         "First Model Lab is a finished course project: look at data, clean it, pick clues, teach a model, and test one day.",
       x: 0.22,
       y: 0.16,
+      color: "#e4d2b0",
+      rgb: "228, 210, 176",
     },
     money: {
       name: "Money",
@@ -37,6 +39,8 @@
       extra: "",
       x: 0.78,
       y: 0.16,
+      color: "#e0b15a",
+      rgb: "224, 177, 90",
     },
     health: {
       name: "Health",
@@ -44,6 +48,8 @@
       extra: "",
       x: 0.22,
       y: 0.48,
+      color: "#d08978",
+      rgb: "208, 137, 120",
     },
     plans: {
       name: "Plans",
@@ -51,6 +57,8 @@
       extra: "",
       x: 0.78,
       y: 0.48,
+      color: "#9eb4b2",
+      rgb: "158, 180, 178",
     },
   };
 
@@ -403,65 +411,167 @@
     );
   }
 
+  function curveControl(a, b, bend) {
+    return {
+      x: (a.x + b.x) / 2 + bend,
+      y: (a.y + b.y) / 2 - Math.abs(bend) * 0.35,
+    };
+  }
+
+  function pointOnCurve(a, control, b, t) {
+    const u = 1 - t;
+    return {
+      x: u * u * a.x + 2 * u * t * control.x + t * t * b.x,
+      y: u * u * a.y + 2 * u * t * control.y + t * t * b.y,
+    };
+  }
+
+  function drawCurve(a, b, bend, color, width) {
+    const control = curveControl(a, b, bend);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo(control.x, control.y, b.x, b.y);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    return control;
+  }
+
+  function drawArrow(from, to, color) {
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    ctx.beginPath();
+    ctx.moveTo(to.x, to.y);
+    ctx.lineTo(to.x - Math.cos(angle - 0.4) * 8, to.y - Math.sin(angle - 0.4) * 8);
+    ctx.lineTo(to.x - Math.cos(angle + 0.4) * 8, to.y - Math.sin(angle + 0.4) * 8);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function drawLabel(text, x, y, lit) {
+    ctx.font = "600 12px Helvetica, Arial, sans-serif";
+    ctx.textAlign = "center";
+    const width = ctx.measureText(text).width + 12;
+    ctx.fillStyle = "rgba(7, 7, 6, 0.78)";
+    ctx.fillRect(x - width / 2, y - 12, width, 16);
+    ctx.fillStyle = lit ? "#f3efe6" : "rgba(243, 239, 230, 0.62)";
+    ctx.fillText(text, x, y);
+  }
+
+  function drawNode(point, radius, color, lit, active, time) {
+    const glow = lit ? 16 : 8;
+    ctx.beginPath();
+    ctx.fillStyle = lit ? "rgba(" + color.rgb + ", 0.18)" : "rgba(196, 165, 116, 0.06)";
+    ctx.arc(point.x, point.y, radius + glow, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = lit ? color.color : "rgba(196, 165, 116, 0.28)";
+    ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = "rgba(7, 7, 6, 0.35)";
+    ctx.arc(point.x, point.y, radius * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.strokeStyle = active ? "#f3efe6" : "rgba(243, 239, 230, 0.55)";
+    ctx.lineWidth = active ? 2 : 1.2;
+    ctx.arc(point.x, point.y, radius + 5, 0, Math.PI * 2);
+    ctx.stroke();
+    if (!reduceMotion && lit) {
+      const spin = (time / 700) % (Math.PI * 2);
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(" + color.rgb + ", 0.85)";
+      ctx.lineWidth = 1.6;
+      ctx.arc(point.x, point.y, radius + 8, spin, spin + 0.9);
+      ctx.stroke();
+    }
+  }
+
   function draw() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
+    const time = Date.now();
     ctx.clearRect(0, 0, width, height);
     if (width < 8 || height < 8) {
       return;
     }
     const nodes = layout(width, height);
-    const pulsing = Date.now() < pulseUntil;
-    const pulse =
-      pulsing && !reduceMotion ? 0.5 + 0.5 * Math.sin(Date.now() / 90) : pulsing ? 1 : 0;
+    const pulsing = time < pulseUntil;
+    const compact = height < 160;
+    const tight = height < 120;
 
-    hiddenEdges.forEach(function (edge) {
+    hiddenEdges.forEach(function (edge, index) {
       const a = nodes[edge[0]];
       const b = nodes[edge[1]];
+      const towardGoal = edge[1] === "goal" || edge[0] === "goal";
+      if (towardGoal) {
+        return;
+      }
       const regionEnd =
         REGION_IDS.indexOf(edge[0]) !== -1
           ? edge[0]
           : REGION_IDS.indexOf(edge[1]) !== -1
             ? edge[1]
             : null;
-      const towardGoal = edge[0] === "goal" || edge[1] === "goal";
-      const lit = towardGoal ? !activeRegion || Boolean(goal) : nodeLit(regionEnd);
-      const hot = pulsing && (towardGoal || (regionEnd && pulseIds.indexOf(regionEnd) !== -1));
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.strokeStyle = hot
-        ? "rgba(196, 165, 116," + (0.35 + pulse * 0.4) + ")"
-        : lit
-          ? "rgba(196, 165, 116, 0.28)"
-          : "rgba(196, 165, 116, 0.1)";
-      ctx.lineWidth = hot ? 1.5 : 1;
-      ctx.stroke();
+      const lit = nodeLit(regionEnd);
+      const bend = (index % 2 === 0 ? 1 : -1) * (compact ? 8 : 14);
+      drawCurve(
+        a,
+        b,
+        bend,
+        lit ? "rgba(196, 165, 116, 0.34)" : "rgba(196, 165, 116, 0.12)",
+        lit ? 1.3 : 1
+      );
     });
 
-    LINKS.forEach(function (link) {
+    LINKS.forEach(function (link, index) {
       const a = nodes[link.a];
       const b = nodes[link.b];
       const lit = !activeRegion || activeRegion === link.a || activeRegion === link.b;
       const hot =
         pulsing && (pulseIds.indexOf(link.a) !== -1 || pulseIds.indexOf(link.b) !== -1);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.strokeStyle = hot
-        ? "rgba(231, 225, 214," + (0.45 + pulse * 0.4) + ")"
+      drawCurve(
+        a,
+        b,
+        (index % 2 === 0 ? 1 : -1) * (compact ? 10 : 18),
+        hot
+          ? "rgba(243, 239, 230, 0.8)"
+          : lit
+            ? "rgba(196, 165, 116, 0.62)"
+            : "rgba(196, 165, 116, 0.14)",
+        hot ? 2.2 : lit ? 1.6 : 1
+      );
+    });
+
+    REGION_IDS.forEach(function (id, index) {
+      const a = nodes[id];
+      const b = nodes.goal;
+      const lit = nodeLit(id) || Boolean(goal);
+      const hot = pulsing && pulseIds.indexOf(id) !== -1;
+      const bend = (index - 1.5) * (compact ? 12 : 22);
+      const color = hot
+        ? "rgba(" + regions[id].rgb + ", 0.95)"
         : lit
-          ? "rgba(196, 165, 116, 0.55)"
-          : "rgba(196, 165, 116, 0.12)";
-      ctx.lineWidth = hot ? 2 : lit ? 1.4 : 1;
-      ctx.stroke();
+          ? "rgba(" + regions[id].rgb + ", 0.72)"
+          : "rgba(" + regions[id].rgb + ", 0.2)";
+      const control = drawCurve(a, b, bend, color, hot ? 2.6 : 2);
+      const tip = pointOnCurve(a, control, b, 0.86);
+      drawArrow(tip, b, color);
+      if (!reduceMotion) {
+        const t = ((time / 1400) + index * 0.18) % 1;
+        const bead = pointOnCurve(a, control, b, t);
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(" + regions[id].rgb + ", 0.95)";
+        ctx.arc(bead.x, bead.y, hot ? 3.4 : 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     });
 
     hiddenNodes.forEach(function (node) {
       const point = nodes[node.id];
       ctx.beginPath();
-      ctx.fillStyle = "rgba(196, 165, 116, 0.55)";
-      ctx.arc(point.x, point.y, height < 140 ? 2.5 : 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(196, 165, 116, 0.7)";
+      ctx.arc(point.x, point.y, compact ? 2.4 : 3.2, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -471,44 +581,37 @@
       const lit = nodeLit(id);
       const hot = pulsing && pulseIds.indexOf(id) !== -1;
       const radius =
-        (height < 140 ? 11 : 16) + (hot ? pulse * 3 : 0) + (habits[id].on ? 2 : 0);
+        (tight ? 8 : compact ? 12 : 17) + (hot && !reduceMotion ? 2 : 0) + (habits[id].on ? 2 : 0);
       projectedAnchors[id] = { x: point.x, y: point.y };
-      ctx.beginPath();
-      ctx.fillStyle = lit ? "#c4a574" : "rgba(196, 165, 116, 0.28)";
-      ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.strokeStyle = activeRegion === id ? "#e7e1d6" : "rgba(231, 225, 214, 0.45)";
-      ctx.lineWidth = 1;
-      ctx.arc(point.x, point.y, radius + 4, 0, Math.PI * 2);
-      ctx.stroke();
-      if (height > 180) {
-        ctx.fillStyle = lit ? "#e7e1d6" : "rgba(231, 225, 214, 0.55)";
-        ctx.font = "500 12px Helvetica, Arial, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(regions[id].name, point.x, point.y - radius - 8);
+      drawNode(point, radius, regions[id], lit, activeRegion === id, time);
+      if (height > 170) {
+        drawLabel(regions[id].name, point.x, point.y - radius - 12, lit);
       }
     });
 
     const goalPoint = nodes.goal;
-    const goalRadius = height < 140 ? 12 : 18;
+    const goalRadius = tight ? 9 : compact ? 13 : 20;
     projectedAnchors.goal = { x: goalPoint.x, y: goalPoint.y };
-    ctx.beginPath();
-    ctx.fillStyle = goal ? "#e7e1d6" : "#c4a574";
-    ctx.arc(goalPoint.x, goalPoint.y, goalRadius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.strokeStyle = "rgba(231, 225, 214, 0.7)";
-    ctx.lineWidth = 1;
-    ctx.arc(goalPoint.x, goalPoint.y, goalRadius + 4, 0, Math.PI * 2);
-    ctx.stroke();
-    if (height > 150) {
-      ctx.fillStyle = "#e7e1d6";
-      ctx.font = "500 12px Helvetica, Arial, sans-serif";
-      ctx.textAlign = "center";
+    if (!reduceMotion && !tight) {
+      const breath = 6 + Math.sin(time / 420) * 3;
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(243, 239, 230, 0.35)";
+      ctx.lineWidth = 1.4;
+      ctx.arc(goalPoint.x, goalPoint.y, goalRadius + breath + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    drawNode(
+      goalPoint,
+      goalRadius,
+      { color: goal ? "#f3efe6" : "#c4a574", rgb: goal ? "243, 239, 230" : "196, 165, 116" },
+      true,
+      false,
+      time
+    );
+    if (height > 140) {
       const label = goalLabel();
       const shown = label.length > 22 ? label.slice(0, 21) + "…" : label;
-      ctx.fillText(shown, goalPoint.x, goalPoint.y - goalRadius - 8);
+      drawLabel(shown, goalPoint.x, goalPoint.y - goalRadius - 14, true);
     }
   }
 
@@ -907,16 +1010,17 @@
   function drawMatrix(time) {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    const gap = width < 420 ? 28 : 36;
-    const drift = reduceMotion ? 0 : time * 0.018;
+    const gap = width < 420 ? 26 : 34;
+    const drift = reduceMotion ? 0 : time * 0.034;
     const shiftX = drift % gap;
-    const shiftY = (drift * 0.62) % gap;
+    const shiftY = (drift * 0.7) % gap;
+    const scan = reduceMotion ? -40 : ((time / 18) % (height + 80)) - 40;
 
     matrixCtx.clearRect(0, 0, width, height);
     matrixCtx.fillStyle = "#070706";
     matrixCtx.fillRect(0, 0, width, height);
 
-    matrixCtx.strokeStyle = "rgba(196, 165, 116, 0.16)";
+    matrixCtx.strokeStyle = "rgba(196, 165, 116, 0.2)";
     matrixCtx.lineWidth = 1;
     matrixCtx.beginPath();
     for (let x = -gap + shiftX; x <= width + gap; x += gap) {
@@ -929,11 +1033,20 @@
     }
     matrixCtx.stroke();
 
-    matrixCtx.fillStyle = "rgba(196, 165, 116, 0.28)";
+    matrixCtx.fillStyle = "rgba(196, 165, 116, 0.34)";
     for (let x = -gap + shiftX; x <= width + gap; x += gap) {
       for (let y = -gap + shiftY; y <= height + gap; y += gap) {
-        matrixCtx.fillRect(x - 1, y - 1, 2, 2);
+        matrixCtx.fillRect(x - 1.2, y - 1.2, 2.4, 2.4);
       }
+    }
+
+    if (!reduceMotion) {
+      const band = matrixCtx.createLinearGradient(0, scan - 36, 0, scan + 36);
+      band.addColorStop(0, "rgba(196, 165, 116, 0)");
+      band.addColorStop(0.5, "rgba(196, 165, 116, 0.1)");
+      band.addColorStop(1, "rgba(196, 165, 116, 0)");
+      matrixCtx.fillStyle = band;
+      matrixCtx.fillRect(0, scan - 36, width, 72);
     }
   }
 

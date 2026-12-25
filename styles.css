@@ -1,11 +1,15 @@
 :root {
   --bg: #070706;
-  --ink: #e7e1d6;
-  --muted: #9a9286;
-  --line: rgba(196, 165, 116, 0.22);
-  --amber: #c4a574;
+  --ink: #f3efe6;
+  --muted: #a89f90;
+  --line: rgba(196, 165, 116, 0.28);
+  --amber: #e0b15a;
   --panel: #10100e;
   --field: #0b0b0a;
+  --school: #e4d2b0;
+  --money: #e0b15a;
+  --health: #d08978;
+  --plans: #9eb4b2;
   --tap: 48px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -115,15 +119,17 @@ h1 {
 
 .echo {
   color: var(--ink);
-  padding: 6px 0 0;
-  border-top: 1px solid var(--line);
-  background: rgba(7, 7, 6, 0.55);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: rgba(7, 7, 6, 0.78);
 }
 
 .stage {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+  border: 1px solid var(--line);
+  background: rgba(7, 7, 6, 0.42);
 }
 
 .network {
@@ -325,13 +331,36 @@ h1 {
   padding: 6px 2px;
   font-size: 0.78rem;
   letter-spacing: 0.04em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
 }
+
+.swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.region-btn[data-region="school"] .swatch { background: var(--school); }
+.region-btn[data-region="money"] .swatch { background: var(--money); }
+.region-btn[data-region="health"] .swatch { background: var(--health); }
+.region-btn[data-region="plans"] .swatch { background: var(--plans); }
 
 .region-btn.is-active,
 .region-btn.is-lifted {
   border-color: var(--amber);
-  color: var(--amber);
+  color: var(--ink);
+  background: rgba(16, 14, 10, 0.92);
 }
+
+.region-btn.is-active[data-region="school"] { border-color: var(--school); }
+.region-btn.is-active[data-region="money"] { border-color: var(--money); }
+.region-btn.is-active[data-region="health"] { border-color: var(--health); }
+.region-btn.is-active[data-region="plans"] { border-color: var(--plans); }
 
 .region-btn .meta {
   display: block;
@@ -359,8 +388,8 @@ h1 {
   }
 
   .app.is-open .stage {
-    flex-basis: 10dvh;
-    min-height: 56px;
+    flex-basis: 16dvh;
+    min-height: 88px;
   }
 
   .app.is-open .echo {
