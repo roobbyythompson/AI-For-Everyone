@@ -6,15 +6,15 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#070b14" />
+    <meta name="theme-color" content="#070706" />
     <meta
       name="description"
-      content="A 3D life map for getting more done. Drag to rotate, change a habit or note in one region, and see the linked regions update."
+      content="A 3D life map. Drag the brain, type a note or log a habit, and see how School, Money, Health, and Plans affect each other."
     />
     <title>Life Map</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23070b14'/><circle cx='16' cy='16' r='5' fill='%2393c5fd'/></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23070706'/><circle cx='16' cy='16' r='6' fill='%23c4a574'/></svg>"
     />
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -22,31 +22,12 @@
     <div class="app">
       <header class="top">
         <p class="eyebrow">Life Map</p>
-        <h1>Neural Brain</h1>
-        <p class="hint" id="hint">Drag to rotate. A change in one spot updates the others.</p>
-        <p class="saved" id="saved-count">0 notes saved on this device</p>
+        <h1>Brain</h1>
+        <p class="hint" id="hint">Drag to rotate. Open a region to type.</p>
         <p class="echo" id="echo" hidden></p>
       </header>
 
-      <section class="habits" aria-label="Habits">
-        <p class="habits-label">A habit here lifts the linked regions</p>
-        <div class="habit-row">
-          <button type="button" class="habit-btn" data-habit="school" aria-pressed="false">
-            Study
-          </button>
-          <button type="button" class="habit-btn" data-habit="money" aria-pressed="false">
-            Check spend
-          </button>
-          <button type="button" class="habit-btn" data-habit="health" aria-pressed="false">
-            Rest
-          </button>
-          <button type="button" class="habit-btn" data-habit="plans" aria-pressed="false">
-            Next step
-          </button>
-        </div>
-      </section>
-
-      <main class="stage" aria-label="3D neural life map">
+      <main class="stage" aria-label="3D life map">
         <canvas
           id="brain"
           class="brain"
@@ -65,53 +46,77 @@
           <p class="panel-kicker" id="panel-kicker">Region</p>
           <h2 id="panel-title">Choose a region</h2>
         </div>
-        <p class="panel-body" id="panel-body"></p>
+
+        <form class="note-form" id="note-form">
+          <label class="field-label" for="note-input">Note</label>
+          <textarea
+            id="note-input"
+            name="note"
+            rows="2"
+            maxlength="800"
+            placeholder="Type a note"
+          ></textarea>
+          <button type="submit" class="primary" id="note-save">Save note</button>
+          <button type="button" class="quiet" id="note-cancel" hidden>
+            Cancel edit
+          </button>
+        </form>
+
+        <form class="habit-form" id="habit-form">
+          <label class="field-label" for="habit-name">Habit</label>
+          <input
+            id="habit-name"
+            name="habit"
+            type="text"
+            maxlength="40"
+            autocomplete="off"
+            placeholder="Name this habit"
+          />
+          <div class="habit-actions">
+            <button type="submit" class="quiet">Save habit</button>
+            <button type="button" class="primary" id="habit-log">Log habit</button>
+          </div>
+          <p class="habit-state" id="habit-state">Not logged</p>
+        </form>
+
         <div class="links">
-          <p class="links-title">Connects to</p>
+          <p class="links-title">Links</p>
           <ul class="link-list" id="link-list"></ul>
         </div>
 
-        <div class="notes">
-          <form class="note-form" id="note-form">
-            <label class="note-label" for="note-input">Add a note</label>
-            <textarea
-              id="note-input"
-              name="note"
-              rows="2"
-              maxlength="800"
-              placeholder="Write something about this part of life"
-            ></textarea>
-          </form>
-          <p class="notes-privacy">
-            Notes stay in this browser on this device. They are not uploaded.
-          </p>
-          <ul class="note-list" id="note-list"></ul>
-        </div>
+        <ul class="note-list" id="note-list"></ul>
         <p class="panel-extra" id="panel-extra" hidden></p>
+        <p class="privacy">
+          Notes and habits stay in this browser. They are not uploaded.
+        </p>
       </section>
 
       <div class="panel-actions" id="panel-actions" hidden>
-        <button type="submit" class="note-save" form="note-form">Save note</button>
-        <button type="button" class="panel-close" id="panel-close">
-          Close
-        </button>
+        <button type="button" class="quiet" id="panel-close">Close</button>
       </div>
+
+      <div class="tools">
+        <button type="button" class="quiet" id="save-json">Save JSON</button>
+        <label class="quiet file-label" for="load-json">Load JSON</label>
+        <input
+          id="load-json"
+          type="file"
+          accept="application/json,.json"
+        />
+      </div>
+      <p class="tool-status" id="tool-status" hidden></p>
 
       <nav class="regions" aria-label="Life regions">
         <button type="button" class="region-btn" data-region="school">
-          <span class="dot school"></span>
           School
         </button>
         <button type="button" class="region-btn" data-region="money">
-          <span class="dot money"></span>
           Money
         </button>
         <button type="button" class="region-btn" data-region="health">
-          <span class="dot health"></span>
           Health
         </button>
         <button type="button" class="region-btn" data-region="plans">
-          <span class="dot plans"></span>
           Plans
         </button>
       </nav>

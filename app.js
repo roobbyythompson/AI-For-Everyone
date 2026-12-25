@@ -3,6 +3,12 @@
   const HABIT_KEY = "lifeMap.habits.v1";
   const ECHO_KEY = "lifeMap.echo.v1";
   const REGION_IDS = ["school", "money", "health", "plans"];
+  const DEFAULT_HABITS = {
+    school: "Study",
+    money: "Check spend",
+    health: "Rest",
+    plans: "Next step",
+  };
   const LINKS = [
     { a: "school", b: "health", text: "Rest helps focus." },
     { a: "school", b: "plans", text: "Learning shapes next steps." },
@@ -18,40 +24,32 @@
   const regions = {
     school: {
       name: "School",
-      color: "#5eead4",
-      rgb: [94, 234, 212],
+      rgb: [168, 154, 122],
       kicker: "Learning",
-      body: "This region is for classes, practice, and finished school work. It is a place to keep progress in view and decide what to study next.",
       extra:
-        "First Model Lab is a finished course project: a step-by-step lab for looking at data, cleaning it, picking clues, teaching a model, and testing one day.",
-      anchor: { x: -0.42, y: 0.34, z: 0.62 },
+        "First Model Lab is a finished course project: look at data, clean it, pick clues, teach a model, and test one day.",
+      anchor: { x: -0.32, y: 0.34, z: 0.38 },
     },
     money: {
       name: "Money",
-      color: "#fbbf24",
-      rgb: [251, 191, 36],
+      rgb: [176, 142, 96],
       kicker: "Choices",
-      body: "This region is for everyday money choices: planning, tracking, and deciding what comes next.",
       extra: "",
-      anchor: { x: 0.42, y: 0.34, z: 0.62 },
+      anchor: { x: 0.32, y: 0.34, z: 0.38 },
     },
     health: {
       name: "Health",
-      color: "#fb7185",
-      rgb: [251, 113, 133],
+      rgb: [150, 118, 108],
       kicker: "Wellbeing",
-      body: "This region is for sleep, movement, food, and rest. It is a reminder to notice the small routines that help you feel well.",
       extra: "",
-      anchor: { x: -0.5, y: -0.08, z: 0.18 },
+      anchor: { x: -0.34, y: 0.08, z: 0.22 },
     },
     plans: {
       name: "Plans",
-      color: "#c4b5fd",
-      rgb: [196, 181, 253],
+      rgb: [132, 138, 132],
       kicker: "Next steps",
-      body: "This region is for goals, ideas, and the next small action. Use it to hold what you want to do later and turn one piece into a plan.",
       extra: "",
-      anchor: { x: 0.5, y: -0.08, z: 0.18 },
+      anchor: { x: 0.34, y: 0.08, z: 0.22 },
     },
   };
 
@@ -61,27 +59,33 @@
   const panel = document.getElementById("panel");
   const panelTitle = document.getElementById("panel-title");
   const panelKicker = document.getElementById("panel-kicker");
-  const panelBody = document.getElementById("panel-body");
   const panelExtra = document.getElementById("panel-extra");
   const hint = document.getElementById("hint");
-  const savedCount = document.getElementById("saved-count");
   const echoEl = document.getElementById("echo");
   const closeBtn = document.getElementById("panel-close");
   const panelActions = document.getElementById("panel-actions");
   const noteForm = document.getElementById("note-form");
   const noteInput = document.getElementById("note-input");
+  const noteSave = document.getElementById("note-save");
+  const noteCancel = document.getElementById("note-cancel");
   const noteList = document.getElementById("note-list");
+  const habitForm = document.getElementById("habit-form");
+  const habitName = document.getElementById("habit-name");
+  const habitLog = document.getElementById("habit-log");
+  const habitState = document.getElementById("habit-state");
   const linkList = document.getElementById("link-list");
+  const saveJson = document.getElementById("save-json");
+  const loadJson = document.getElementById("load-json");
+  const toolStatus = document.getElementById("tool-status");
   const regionButtons = Array.from(document.querySelectorAll(".region-btn"));
-  const habitButtons = Array.from(document.querySelectorAll(".habit-btn"));
 
   const mesh = buildBrainMesh();
-  const nodes = buildNodes(mesh);
 
   let yaw = 0.55;
-  let pitch = -0.18;
+  let pitch = -0.22;
   let zoom = 1;
   let activeRegion = null;
+  let editingId = null;
   let dragging = false;
   let dragMoved = false;
   let lastX = 0;
@@ -100,29 +104,33 @@
     return { school: [], money: [], health: [], plans: [] };
   }
 
+  function cleanNote(item) {
+    if (!item || typeof item.text !== "string" || !item.text.trim()) {
+      return null;
+    }
+    return {
+      id: String(item.id || Date.now()),
+      text: String(item.text).slice(0, 800),
+      createdAt: String(item.createdAt || ""),
+      updatedAt: String(item.updatedAt || ""),
+    };
+  }
+
+  function cleanNotes(parsed) {
+    const clean = emptyNotes();
+    if (!parsed || typeof parsed !== "object") {
+      return clean;
+    }
+    REGION_IDS.forEach(function (id) {
+      const list = Array.isArray(parsed[id]) ? parsed[id] : [];
+      clean[id] = list.map(cleanNote).filter(Boolean);
+    });
+    return clean;
+  }
+
   function loadNotes() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return emptyNotes();
-      }
-      const parsed = JSON.parse(raw);
-      const clean = emptyNotes();
-      REGION_IDS.forEach(function (id) {
-        const list = Array.isArray(parsed[id]) ? parsed[id] : [];
-        clean[id] = list
-          .filter(function (item) {
-            return item && typeof item.text === "string" && item.text.trim();
-          })
-          .map(function (item) {
-            return {
-              id: String(item.id || Date.now()),
-              text: String(item.text).slice(0, 800),
-              createdAt: String(item.createdAt || ""),
-            };
-          });
-      });
-      return clean;
+      return cleanNotes(JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"));
     } catch (error) {
       return emptyNotes();
     }
@@ -130,39 +138,42 @@
 
   function saveNotes() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-    updateSavedCount();
-  }
-
-  function totalNotes() {
-    return REGION_IDS.reduce(function (sum, id) {
-      return sum + notes[id].length;
-    }, 0);
-  }
-
-  function updateSavedCount() {
-    const count = totalNotes();
-    savedCount.textContent =
-      count === 1
-        ? "1 note saved on this device"
-        : count + " notes saved on this device";
   }
 
   function emptyHabits() {
-    return { school: false, money: false, health: false, plans: false };
+    const clean = {};
+    REGION_IDS.forEach(function (id) {
+      clean[id] = { name: DEFAULT_HABITS[id], on: false, loggedAt: "" };
+    });
+    return clean;
+  }
+
+  function cleanHabits(parsed) {
+    const clean = emptyHabits();
+    if (!parsed || typeof parsed !== "object") {
+      return clean;
+    }
+    REGION_IDS.forEach(function (id) {
+      const value = parsed[id];
+      if (typeof value === "boolean") {
+        clean[id].on = value;
+        return;
+      }
+      if (!value || typeof value !== "object") {
+        return;
+      }
+      if (typeof value.name === "string" && value.name.trim()) {
+        clean[id].name = value.name.trim().slice(0, 40);
+      }
+      clean[id].on = Boolean(value.on);
+      clean[id].loggedAt = typeof value.loggedAt === "string" ? value.loggedAt : "";
+    });
+    return clean;
   }
 
   function loadHabits() {
     try {
-      const raw = localStorage.getItem(HABIT_KEY);
-      if (!raw) {
-        return emptyHabits();
-      }
-      const parsed = JSON.parse(raw);
-      const clean = emptyHabits();
-      REGION_IDS.forEach(function (id) {
-        clean[id] = Boolean(parsed[id]);
-      });
-      return clean;
+      return cleanHabits(JSON.parse(localStorage.getItem(HABIT_KEY) || "null"));
     } catch (error) {
       return emptyHabits();
     }
@@ -170,18 +181,8 @@
 
   function saveHabits() {
     localStorage.setItem(HABIT_KEY, JSON.stringify(habits));
-    syncHabitButtons();
-  }
-
-  function syncHabitButtons() {
-    habitButtons.forEach(function (button) {
-      const id = button.getAttribute("data-habit");
-      button.setAttribute("aria-pressed", habits[id] ? "true" : "false");
-    });
-  }
-
-  function habitBoost(regionId) {
-    return habits[regionId] ? 1 : 0;
+    refreshButtons();
+    syncHabitForm();
   }
 
   function neighbors(regionId) {
@@ -194,28 +195,22 @@
 
   function linkText(a, b) {
     const link = LINKS.find(function (item) {
-      return (
-        (item.a === a && item.b === b) || (item.a === b && item.b === a)
-      );
+      return (item.a === a && item.b === b) || (item.a === b && item.b === a);
     });
     return link ? link.text : "";
   }
 
   function regionPower(regionId) {
-    let power = notes[regionId].length * 0.45 + (habits[regionId] ? 1.2 : 0);
+    let power = notes[regionId].length * 0.45 + (habits[regionId].on ? 1.2 : 0);
     neighbors(regionId).forEach(function (other) {
-      power += notes[other].length * 0.12 + (habits[other] ? 0.4 : 0);
+      power += notes[other].length * 0.12 + (habits[other].on ? 0.4 : 0);
     });
     return power;
   }
 
   function loadEcho() {
     try {
-      const raw = localStorage.getItem(ECHO_KEY);
-      if (!raw) {
-        return null;
-      }
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(localStorage.getItem(ECHO_KEY) || "null");
       if (!parsed || typeof parsed.message !== "string") {
         return null;
       }
@@ -251,25 +246,22 @@
     echoEl.textContent = echo.message;
     regionButtons.forEach(function (button) {
       const id = button.getAttribute("data-region");
-      button.classList.toggle(
-        "is-lifted",
-        echo.affected.indexOf(id) !== -1
-      );
+      button.classList.toggle("is-lifted", echo.affected.indexOf(id) !== -1);
     });
   }
 
   function refreshButtons() {
     regionButtons.forEach(function (button) {
       const id = button.getAttribute("data-region");
-      let lift = button.querySelector(".lift");
-      if (!lift) {
-        lift = document.createElement("span");
-        lift.className = "lift";
-        button.appendChild(lift);
+      let meta = button.querySelector(".meta");
+      if (!meta) {
+        meta = document.createElement("span");
+        meta.className = "meta";
+        button.appendChild(meta);
       }
       const power = regionPower(id);
-      lift.textContent =
-        power >= 1.2 ? "strong" : power > 0.05 ? "up" : "steady";
+      const lift = power >= 1.2 ? "strong" : power > 0.05 ? "up" : "steady";
+      meta.textContent = habits[id].on ? habits[id].name : lift;
     });
   }
 
@@ -288,10 +280,14 @@
     let lead = "";
     if (kind === "habit") {
       lead = turningOn
-        ? "After turning on " + regions[regionId].name + ", "
-        : "After turning off " + regions[regionId].name + ", ";
+        ? "After logging " + habits[regionId].name + " in " + regions[regionId].name + ", "
+        : "After clearing " + habits[regionId].name + " in " + regions[regionId].name + ", ";
+    } else if (kind === "habit-name") {
+      lead = "After changing the " + regions[regionId].name + " habit, ";
     } else if (kind === "note-add") {
       lead = "After a " + regions[regionId].name + " note, ";
+    } else if (kind === "note-edit") {
+      lead = "After changing a " + regions[regionId].name + " note, ";
     } else {
       lead = "After removing a " + regions[regionId].name + " note, ";
     }
@@ -309,39 +305,53 @@
   }
 
   function fold(x, y, z) {
-    return (
-      0.045 * Math.sin(7.5 * x + 4.2 * y) * Math.cos(6.4 * z) +
-      0.03 * Math.sin(11 * z + 5 * y) +
-      0.02 * Math.cos(9 * x - 8 * z)
-    );
+    const gyri =
+      0.028 * Math.sin(7.2 * z + 4.4 * y) * Math.cos(5.6 * x + 1.2) +
+      0.02 * Math.sin(11.5 * y - 6.2 * z + 2.4 * x) +
+      0.014 * Math.cos(15.5 * z + 8.5 * x) +
+      0.01 * Math.sin(19 * y + 12 * z);
+    const fissure = Math.exp(-(x * x) / 0.008) * Math.max(0, 0.2 + y) * 0.14;
+    return gyri - fissure;
   }
 
-  function brainPoint(theta, phi, side) {
+  function brainPoint(theta, phi) {
     let x = Math.sin(phi) * Math.cos(theta);
     let y = Math.cos(phi);
     let z = Math.sin(phi) * Math.sin(theta);
 
-    x = x * 0.62 + side * 0.34;
-    y *= 0.78;
-    z *= 1.08;
+    x *= 0.7;
+    y *= 0.58;
+    z *= 0.92;
 
-    if (y < -0.15) {
-      y *= 0.92;
-      z *= 0.96;
+    if (z > 0.2) {
+      const front = (z - 0.2) / 0.75;
+      x *= 1 - front * 0.16;
+      y *= 1 - front * 0.06;
+    }
+    if (z < -0.35) {
+      y *= 0.96;
+      x *= 0.98;
+    }
+    if (y < 0) {
+      y *= 0.9;
     }
 
-    const groove = Math.exp(-((x) * (x)) / 0.012);
-    x += side * groove * 0.05;
+    const temporal =
+      Math.exp(-((y + 0.16) * (y + 0.16)) / 0.045) *
+      Math.exp(-((z - 0.02) * (z - 0.02)) / 0.16);
+    y -= temporal * 0.1;
+    x += Math.sign(x || 1) * temporal * 0.05;
 
     const bump = fold(x, y, z);
     const len = Math.hypot(x, y, z) || 1;
     x += (x / len) * bump;
     y += (y / len) * bump;
     z += (z / len) * bump;
-    return { x: x, y: y + 0.08, z: z };
+
+    return { x: x, y: y + 0.12, z: z, fold: bump };
   }
 
-  function addSphere(faces, center, radius, squash, segs) {
+  function addSphere(faces, center, radius, squash, segs, kind) {
     const rings = segs;
     const slices = segs * 2;
     for (let i = 0; i < rings; i += 1) {
@@ -351,100 +361,91 @@
         const th0 = (j / slices) * Math.PI * 2;
         const th1 = ((j + 1) / slices) * Math.PI * 2;
         const pts = [
-          spherePoint(center, radius, squash, th0, phi0),
-          spherePoint(center, radius, squash, th1, phi0),
-          spherePoint(center, radius, squash, th1, phi1),
-          spherePoint(center, radius, squash, th0, phi1),
+          spherePoint(center, radius, squash, th0, phi0, kind),
+          spherePoint(center, radius, squash, th1, phi0, kind),
+          spherePoint(center, radius, squash, th1, phi1, kind),
+          spherePoint(center, radius, squash, th0, phi1, kind),
         ];
-        faces.push({ pts: [pts[0], pts[1], pts[2]], kind: "cerebellum" });
-        faces.push({ pts: [pts[0], pts[2], pts[3]], kind: "cerebellum" });
+        faces.push({ pts: [pts[0], pts[1], pts[2]], kind: kind });
+        faces.push({ pts: [pts[0], pts[2], pts[3]], kind: kind });
       }
     }
   }
 
-  function spherePoint(center, radius, squash, theta, phi) {
+  function spherePoint(center, radius, squash, theta, phi, kind) {
+    let x = Math.sin(phi) * Math.cos(theta);
+    let y = Math.cos(phi);
+    let z = Math.sin(phi) * Math.sin(theta);
+    let ridge = 0;
+    if (kind === "cerebellum") {
+      ridge = 0.045 * Math.sin(y * 28);
+      x += x * ridge;
+      z += z * ridge;
+    }
     return {
-      x: center.x + Math.sin(phi) * Math.cos(theta) * radius * squash.x,
-      y: center.y + Math.cos(phi) * radius * squash.y,
-      z: center.z + Math.sin(phi) * Math.sin(theta) * radius * squash.z,
+      x: center.x + x * radius * squash.x,
+      y: center.y + y * radius * squash.y,
+      z: center.z + z * radius * squash.z,
+      fold: ridge,
     };
   }
 
   function buildBrainMesh() {
     const faces = [];
-    const rings = 22;
-    const slices = 28;
-    [-1, 1].forEach(function (side) {
-      for (let i = 0; i < rings; i += 1) {
-        const phi0 = 0.18 + (i / rings) * (Math.PI - 0.42);
-        const phi1 = 0.18 + ((i + 1) / rings) * (Math.PI - 0.42);
-        for (let j = 0; j < slices; j += 1) {
-          const span = Math.PI * 1.08;
-          const start = side < 0 ? Math.PI * 0.46 : -Math.PI * 0.08;
-          const th0 = start + (j / slices) * span;
-          const th1 = start + ((j + 1) / slices) * span;
-          const a = brainPoint(th0, phi0, side);
-          const b = brainPoint(th1, phi0, side);
-          const c = brainPoint(th1, phi1, side);
-          const d = brainPoint(th0, phi1, side);
-          faces.push({ pts: [a, b, c], kind: "cortex", side: side });
-          faces.push({ pts: [a, c, d], kind: "cortex", side: side });
-        }
+    const rings = 32;
+    const slices = 44;
+    for (let i = 0; i < rings; i += 1) {
+      const phi0 = (i / rings) * Math.PI;
+      const phi1 = ((i + 1) / rings) * Math.PI;
+      for (let j = 0; j < slices; j += 1) {
+        const th0 = (j / slices) * Math.PI * 2;
+        const th1 = ((j + 1) / slices) * Math.PI * 2;
+        const a = brainPoint(th0, phi0);
+        const b = brainPoint(th1, phi0);
+        const c = brainPoint(th1, phi1);
+        const d = brainPoint(th0, phi1);
+        faces.push({ pts: [a, b, c], kind: "cortex" });
+        faces.push({ pts: [a, c, d], kind: "cortex" });
       }
-    });
+    }
 
     addSphere(
       faces,
-      { x: 0, y: -0.42, z: -0.62 },
-      0.34,
-      { x: 1.15, y: 0.72, z: 0.9 },
-      10
+      { x: 0, y: -0.34, z: -0.62 },
+      0.28,
+      { x: 1.15, y: 0.62, z: 0.78 },
+      16,
+      "cerebellum"
     );
 
-    for (let i = 0; i < 8; i += 1) {
-      const y0 = -0.52 - i * 0.07;
-      const y1 = y0 - 0.07;
-      const r0 = 0.09 - i * 0.004;
-      const r1 = 0.085 - i * 0.004;
-      for (let j = 0; j < 10; j += 1) {
-        const t0 = (j / 10) * Math.PI * 2;
-        const t1 = ((j + 1) / 10) * Math.PI * 2;
-        const p = function (t, y, r) {
+    for (let i = 0; i < 10; i += 1) {
+      const y0 = -0.46 - i * 0.055;
+      const y1 = y0 - 0.055;
+      const r0 = 0.075 - i * 0.002;
+      const r1 = 0.07 - i * 0.002;
+      for (let j = 0; j < 12; j += 1) {
+        const t0 = (j / 12) * Math.PI * 2;
+        const t1 = ((j + 1) / 12) * Math.PI * 2;
+        const point = function (t, y, r) {
           return {
             x: Math.cos(t) * r,
             y: y,
-            z: -0.18 + Math.sin(t) * r * 0.7,
+            z: -0.2 + Math.sin(t) * r * 0.72,
+            fold: 0,
           };
         };
         faces.push({
-          pts: [p(t0, y0, r0), p(t1, y0, r0), p(t1, y1, r1)],
+          pts: [point(t0, y0, r0), point(t1, y0, r0), point(t1, y1, r1)],
           kind: "stem",
         });
         faces.push({
-          pts: [p(t0, y0, r0), p(t1, y1, r1), p(t0, y1, r1)],
+          pts: [point(t0, y0, r0), point(t1, y1, r1), point(t0, y1, r1)],
           kind: "stem",
         });
       }
     }
 
     return faces;
-  }
-
-  function buildNodes(faces) {
-    const points = [];
-    faces.forEach(function (face, index) {
-      if (face.kind !== "cortex" || index % 7 !== 0) {
-        return;
-      }
-      const p = centroid(face.pts);
-      points.push({
-        x: p.x,
-        y: p.y,
-        z: p.z,
-        region: nearestRegion(p),
-      });
-    });
-    return points;
   }
 
   function nearestRegion(point) {
@@ -469,6 +470,7 @@
       x: (pts[0].x + pts[1].x + pts[2].x) / 3,
       y: (pts[0].y + pts[1].y + pts[2].y) / 3,
       z: (pts[0].z + pts[1].z + pts[2].z) / 3,
+      fold: ((pts[0].fold || 0) + (pts[1].fold || 0) + (pts[2].fold || 0)) / 3,
     };
   }
 
@@ -481,7 +483,7 @@
     const z1 = -point.x * sy + point.z * cy;
     const y2 = point.y * cp - z1 * sp;
     const z2 = point.y * sp + z1 * cp;
-    return { x: x1, y: y2, z: z2 };
+    return { x: x1, y: y2, z: z2, fold: point.fold };
   }
 
   function normalOf(pts) {
@@ -510,50 +512,56 @@
   }
 
   function project(point, width, height) {
-    const depth = 2.55 - point.z * zoom;
-    const scale = (Math.min(width, height) * 0.72 * zoom) / depth;
+    const depth = 2.7 - point.z * zoom;
+    const scale = (Math.min(width, height) * 0.78 * zoom) / depth;
     return {
       x: width / 2 + point.x * scale,
-      y: height / 2 - point.y * scale,
+      y: height / 2 - point.y * scale + height * 0.02,
       z: point.z,
       scale: scale,
     };
   }
 
-  function faceColor(face, light) {
+  function faceColor(face) {
     const n = rotate(normalOf(face.pts));
-    const ndot = Math.max(0.16, n.x * -0.35 + n.y * 0.62 + n.z * 0.7);
-    let base = [78, 112, 156];
+    const ndot = Math.max(0.08, n.x * -0.42 + n.y * 0.58 + n.z * 0.68);
+    const rim = Math.max(0, n.x * 0.55 + n.z * 0.2);
+    let base = [118, 108, 96];
     if (face.kind === "cerebellum") {
-      base = [92, 108, 148];
+      base = [104, 96, 86];
     } else if (face.kind === "stem") {
-      base = [70, 92, 128];
+      base = [86, 80, 72];
     }
     const c = centroid(face.pts);
-    const regionId = nearestRegion(c);
-    const region = regions[regionId];
-    const anchor = region.anchor;
-    const dist = Math.hypot(c.x - anchor.x, c.y - anchor.y, c.z - anchor.z);
-    const influence = Math.max(0, 1 - dist / 0.55);
-    const lit = !activeRegion || activeRegion === regionId;
-    const boost = habitBoost(regionId) + Math.min(1.2, regionPower(regionId) * 0.25);
-    const pulsing = Date.now() < pulseUntil && pulseIds.indexOf(regionId) !== -1;
-    const mix = lit
-      ? influence * (activeRegion ? 0.82 : 0.42 + boost * 0.28 + (pulsing ? 0.2 : 0))
-      : influence * 0.12;
-    const rgb = [
-      base[0] * (1 - mix) + region.rgb[0] * mix,
-      base[1] * (1 - mix) + region.rgb[1] * mix,
-      base[2] * (1 - mix) + region.rgb[2] * mix,
-    ];
-    const shade = 0.38 + ndot * 0.72;
+    const groove = Math.max(0, 0.012 - (c.fold || 0));
+    const shadeGroove = 1 - Math.min(0.42, groove * 8);
+    const regionId = face.kind === "cortex" ? nearestRegion(c) : null;
+    let rgb = base.slice();
+    if (regionId) {
+      const region = regions[regionId];
+      const anchor = region.anchor;
+      const dist = Math.hypot(c.x - anchor.x, c.y - anchor.y, c.z - anchor.z);
+      const influence = Math.max(0, 1 - dist / 0.62);
+      const lit = !activeRegion || activeRegion === regionId;
+      const pulsing = Date.now() < pulseUntil && pulseIds.indexOf(regionId) !== -1;
+      const mix = lit
+        ? influence * (activeRegion ? 0.55 : 0.18 + (habits[regionId].on ? 0.16 : 0) + (pulsing ? 0.18 : 0))
+        : influence * 0.06;
+      rgb = [
+        base[0] * (1 - mix) + region.rgb[0] * mix,
+        base[1] * (1 - mix) + region.rgb[1] * mix,
+        base[2] * (1 - mix) + region.rgb[2] * mix,
+      ];
+    }
+    const shade = (0.34 + ndot * 0.7) * shadeGroove;
+    const warm = rim * 28;
     return (
       "rgb(" +
-      Math.round(rgb[0] * shade) +
+      Math.round(Math.min(255, rgb[0] * shade + warm)) +
       "," +
-      Math.round(rgb[1] * shade) +
+      Math.round(Math.min(255, rgb[1] * shade + warm * 0.72)) +
       "," +
-      Math.round(rgb[2] * shade) +
+      Math.round(Math.min(255, rgb[2] * shade + warm * 0.4)) +
       ")"
     );
   }
@@ -562,19 +570,6 @@
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     ctx.clearRect(0, 0, width, height);
-
-    const glow = ctx.createRadialGradient(
-      width / 2,
-      height / 2,
-      10,
-      width / 2,
-      height / 2,
-      Math.min(width, height) * 0.48
-    );
-    glow.addColorStop(0, "rgba(96, 165, 250, 0.16)");
-    glow.addColorStop(1, "rgba(7, 11, 20, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, width, height);
 
     const drawn = mesh.map(function (face) {
       const pts = face.pts.map(rotate);
@@ -590,7 +585,7 @@
 
     drawn.forEach(function (item) {
       const n = normalOf(item.pts);
-      if (n.z < -0.08) {
+      if (n.z < -0.02) {
         return;
       }
       const a = project(item.pts[0], width, height);
@@ -601,78 +596,11 @@
       ctx.lineTo(b.x, b.y);
       ctx.lineTo(c.x, c.y);
       ctx.closePath();
-      ctx.fillStyle = faceColor(item.face, n);
+      ctx.fillStyle = faceColor(item.face);
       ctx.fill();
     });
 
     drawLinks(width, height);
-
-    const liveNodes = nodes
-      .map(function (node) {
-        const rotated = rotate(node);
-        return {
-          node: node,
-          rotated: rotated,
-          screen: project(rotated, width, height),
-        };
-      })
-      .sort(function (a, b) {
-        return a.rotated.z - b.rotated.z;
-      });
-
-    ctx.lineWidth = 1;
-    for (let i = 0; i < liveNodes.length; i += 1) {
-      const a = liveNodes[i];
-      if (a.rotated.z < -0.05) {
-        continue;
-      }
-      for (let j = i + 1; j < liveNodes.length; j += 1) {
-        const b = liveNodes[j];
-        if (b.rotated.z < -0.05) {
-          continue;
-        }
-        const dx = a.node.x - b.node.x;
-        const dy = a.node.y - b.node.y;
-        const dz = a.node.z - b.node.z;
-        if (dx * dx + dy * dy + dz * dz > 0.07) {
-          continue;
-        }
-        const lit =
-          !activeRegion ||
-          a.node.region === activeRegion ||
-          b.node.region === activeRegion;
-        ctx.strokeStyle = lit
-          ? "rgba(186, 214, 255, 0.28)"
-          : "rgba(186, 214, 255, 0.08)";
-        ctx.beginPath();
-        ctx.moveTo(a.screen.x, a.screen.y);
-        ctx.lineTo(b.screen.x, b.screen.y);
-        ctx.stroke();
-      }
-    }
-
-    liveNodes.forEach(function (item) {
-      if (item.rotated.z < -0.02) {
-        return;
-      }
-      const lit =
-        !activeRegion ||
-        item.node.region === activeRegion ||
-        habits[item.node.region] ||
-        regionPower(item.node.region) > 0.3;
-      ctx.beginPath();
-      ctx.fillStyle = lit ? regions[item.node.region].color : "#64748b";
-      ctx.globalAlpha = lit ? 0.95 : 0.28;
-      ctx.arc(
-        item.screen.x,
-        item.screen.y,
-        Math.max(1.6, item.screen.scale * 0.018),
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    });
 
     projectedAnchors = {};
     REGION_IDS.forEach(function (id) {
@@ -682,29 +610,16 @@
         x: screen.x,
         y: screen.y,
         z: rotated.z,
-        front: rotated.z > -0.05,
+        front: rotated.z > -0.02,
       };
-      if (!projectedAnchors[id].front) {
+      if (!projectedAnchors[id].front || height < 120) {
         return;
       }
       ctx.beginPath();
-      ctx.fillStyle = regions[id].color;
-      ctx.globalAlpha = activeRegion && activeRegion !== id ? 0.35 : 0.95;
-      ctx.arc(
-        screen.x,
-        screen.y,
-        habits[id] ? 11 : 8,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      if (height > 160) {
-        ctx.fillStyle = "#e8eefc";
-        ctx.font = "600 12px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(regions[id].name, screen.x, screen.y - 12);
-      }
+      ctx.fillStyle = activeRegion === id ? "#e7e1d6" : "rgba(231, 225, 214, 0.72)";
+      ctx.font = "500 11px Helvetica, Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(regions[id].name, screen.x, screen.y - 8);
     });
   }
 
@@ -712,25 +627,23 @@
     LINKS.forEach(function (link) {
       const from = rotate(regions[link.a].anchor);
       const to = rotate(regions[link.b].anchor);
+      if (from.z < -0.15 && to.z < -0.15) {
+        return;
+      }
       const start = project(from, width, height);
       const end = project(to, width, height);
       const active =
         !activeRegion || activeRegion === link.a || activeRegion === link.b;
-      const strength =
-        (habits[link.a] ? 1 : 0) +
-        (habits[link.b] ? 1 : 0) +
-        Math.min(1, (regionPower(link.a) + regionPower(link.b)) * 0.15);
-      const mid = {
-        x: (start.x + end.x) / 2,
-        y: (start.y + end.y) / 2 - 18 - strength * 8,
-      };
+      const pulsing =
+        Date.now() < pulseUntil &&
+        (pulseIds.indexOf(link.a) !== -1 || pulseIds.indexOf(link.b) !== -1);
       ctx.beginPath();
       ctx.moveTo(start.x, start.y);
-      ctx.quadraticCurveTo(mid.x, mid.y, end.x, end.y);
+      ctx.lineTo(end.x, end.y);
       ctx.strokeStyle = active
-        ? "rgba(226, 236, 255," + (0.28 + strength * 0.28) + ")"
-        : "rgba(148, 176, 214, 0.12)";
-      ctx.lineWidth = active ? 1.6 + strength * 1.4 : 1;
+        ? "rgba(196, 165, 116," + (pulsing ? 0.7 : 0.32) + ")"
+        : "rgba(196, 165, 116, 0.1)";
+      ctx.lineWidth = pulsing ? 1.4 : 1;
       ctx.stroke();
     });
   }
@@ -746,17 +659,14 @@
       const other = link.a === activeRegion ? link.b : link.a;
       const item = document.createElement("li");
       item.className = "link-item";
-      const name = document.createElement("strong");
-      name.textContent = regions[other].name;
-      item.appendChild(name);
-      item.appendChild(document.createTextNode(": " + link.text));
+      item.textContent = regions[other].name + ": " + link.text;
       linkList.appendChild(item);
     });
   }
 
   function tick() {
     if (idleSpin && !dragging) {
-      yaw += 0.0035;
+      yaw += 0.0024;
     }
     draw();
     requestAnimationFrame(tick);
@@ -767,7 +677,7 @@
     const x = clientX - rect.left;
     const y = clientY - rect.top;
     let best = null;
-    let bestD = 34;
+    let bestD = 42;
     REGION_IDS.forEach(function (id) {
       const anchor = projectedAnchors[id];
       if (!anchor || !anchor.front) {
@@ -790,6 +700,27 @@
     return date.toLocaleString();
   }
 
+  function syncHabitForm() {
+    if (!activeRegion) {
+      return;
+    }
+    const habit = habits[activeRegion];
+    if (document.activeElement !== habitName) {
+      habitName.value = habit.name;
+    }
+    habitLog.textContent = habit.on ? "Clear log" : "Log habit";
+    habitState.textContent = habit.on
+      ? "Logged" + (habit.loggedAt ? " · " + formatTime(habit.loggedAt) : "")
+      : "Not logged";
+  }
+
+  function resetNoteForm() {
+    editingId = null;
+    noteInput.value = "";
+    noteSave.textContent = "Save note";
+    noteCancel.hidden = true;
+  }
+
   function renderNotes() {
     noteList.innerHTML = "";
     if (!activeRegion) {
@@ -799,7 +730,7 @@
     if (list.length === 0) {
       const empty = document.createElement("li");
       empty.className = "note-item";
-      empty.textContent = "No notes yet for this region.";
+      empty.textContent = "No notes yet.";
       noteList.appendChild(empty);
       return;
     }
@@ -815,7 +746,20 @@
         const meta = document.createElement("div");
         meta.className = "note-meta";
         const time = document.createElement("span");
-        time.textContent = formatTime(item.createdAt);
+        time.textContent = formatTime(item.updatedAt || item.createdAt);
+        const actions = document.createElement("div");
+        actions.className = "note-actions";
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "note-edit-btn";
+        edit.textContent = "Change";
+        edit.addEventListener("click", function () {
+          editingId = item.id;
+          noteInput.value = item.text;
+          noteSave.textContent = "Update note";
+          noteCancel.hidden = false;
+          noteInput.focus();
+        });
         const del = document.createElement("button");
         del.type = "button";
         del.className = "note-delete";
@@ -824,12 +768,17 @@
           notes[activeRegion] = notes[activeRegion].filter(function (note) {
             return note.id !== item.id;
           });
+          if (editingId === item.id) {
+            resetNoteForm();
+          }
           saveNotes();
           renderNotes();
           recordChange(activeRegion, "note-delete", false);
         });
+        actions.appendChild(edit);
+        actions.appendChild(del);
         meta.appendChild(time);
-        meta.appendChild(del);
+        meta.appendChild(actions);
         li.appendChild(text);
         li.appendChild(meta);
         noteList.appendChild(li);
@@ -845,7 +794,6 @@
     panelActions.hidden = false;
     panelKicker.textContent = region.kicker;
     panelTitle.textContent = region.name;
-    panelBody.textContent = region.body;
     if (region.extra) {
       panelExtra.hidden = false;
       panelExtra.textContent = region.extra;
@@ -853,7 +801,7 @@
       panelExtra.hidden = true;
       panelExtra.textContent = "";
     }
-    hint.textContent = region.name + " is lit. Drag to rotate.";
+    hint.textContent = region.name + " is open. Drag to rotate.";
     renderLinks();
     regionButtons.forEach(function (button) {
       button.classList.toggle(
@@ -861,7 +809,8 @@
         button.getAttribute("data-region") === regionId
       );
     });
-    noteInput.value = "";
+    resetNoteForm();
+    syncHabitForm();
     renderNotes();
     panel.scrollTop = 0;
     resize();
@@ -873,11 +822,74 @@
     app.classList.remove("is-open");
     panel.hidden = true;
     panelActions.hidden = true;
-    hint.textContent = "Drag to rotate. Tap a glowing region.";
+    hint.textContent = "Drag to rotate. Open a region to type.";
     regionButtons.forEach(function (button) {
       button.classList.remove("is-active");
     });
+    resetNoteForm();
     resize();
+  }
+
+  function setStatus(message) {
+    toolStatus.hidden = !message;
+    toolStatus.textContent = message || "";
+  }
+
+  function exportData() {
+    return {
+      app: "life-map",
+      version: 2,
+      savedAt: new Date().toISOString(),
+      notes: notes,
+      habits: habits,
+      echo: echo,
+    };
+  }
+
+  function downloadJson() {
+    const blob = new Blob([JSON.stringify(exportData(), null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "life-map.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setStatus("Saved a JSON file of notes and habits.");
+  }
+
+  function applyLoaded(parsed) {
+    if (!parsed || typeof parsed !== "object") {
+      throw new Error("That file is not a life map.");
+    }
+    const nextNotes = parsed.notes ? cleanNotes(parsed.notes) : null;
+    const nextHabits = parsed.habits ? cleanHabits(parsed.habits) : null;
+    if (!nextNotes && !nextHabits) {
+      throw new Error("That file has no notes or habits.");
+    }
+    if (nextNotes) {
+      notes = nextNotes;
+      saveNotes();
+    }
+    if (nextHabits) {
+      habits = nextHabits;
+      localStorage.setItem(HABIT_KEY, JSON.stringify(habits));
+    }
+    if (parsed.echo && typeof parsed.echo.message === "string") {
+      saveEcho({
+        message: parsed.echo.message.slice(0, 280),
+        affected: Array.isArray(parsed.echo.affected) ? parsed.echo.affected : [],
+      });
+    }
+    refreshButtons();
+    if (activeRegion) {
+      syncHabitForm();
+      renderNotes();
+    }
+    setStatus("Loaded notes and habits from the file.");
   }
 
   function bindPointer() {
@@ -973,17 +985,61 @@
   });
 
   closeBtn.addEventListener("click", clearPanel);
+  noteCancel.addEventListener("click", resetNoteForm);
+  saveJson.addEventListener("click", downloadJson);
 
-  habitButtons.forEach(function (button) {
-    button.addEventListener("click", function () {
-      const id = button.getAttribute("data-habit");
-      habits[id] = !habits[id];
-      saveHabits();
-      recordChange(id, "habit", habits[id]);
-      hint.textContent = habits[id]
-        ? regions[id].name + " habit is on."
-        : regions[id].name + " habit is off.";
-    });
+  loadJson.addEventListener("change", function () {
+    const file = loadJson.files && loadJson.files[0];
+    loadJson.value = "";
+    if (!file) {
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        applyLoaded(JSON.parse(String(reader.result || "")));
+      } catch (error) {
+        setStatus(error && error.message ? error.message : "Could not load that file.");
+      }
+    };
+    reader.onerror = function () {
+      setStatus("Could not read that file.");
+    };
+    reader.readAsText(file);
+  });
+
+  habitForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (!activeRegion) {
+      return;
+    }
+    const name = habitName.value.trim().slice(0, 40);
+    if (!name) {
+      habitName.focus();
+      return;
+    }
+    const changed = habits[activeRegion].name !== name;
+    habits[activeRegion].name = name;
+    saveHabits();
+    if (changed) {
+      recordChange(activeRegion, "habit-name", true);
+    }
+  });
+
+  habitLog.addEventListener("click", function () {
+    if (!activeRegion) {
+      return;
+    }
+    const name = habitName.value.trim().slice(0, 40);
+    if (name) {
+      habits[activeRegion].name = name;
+    }
+    habits[activeRegion].on = !habits[activeRegion].on;
+    habits[activeRegion].loggedAt = habits[activeRegion].on
+      ? new Date().toISOString()
+      : "";
+    saveHabits();
+    recordChange(activeRegion, "habit", habits[activeRegion].on);
   });
 
   noteForm.addEventListener("submit", function (event) {
@@ -995,12 +1051,31 @@
     if (!text) {
       return;
     }
+    if (editingId) {
+      notes[activeRegion] = notes[activeRegion].map(function (note) {
+        if (note.id !== editingId) {
+          return note;
+        }
+        return {
+          id: note.id,
+          text: text.slice(0, 800),
+          createdAt: note.createdAt,
+          updatedAt: new Date().toISOString(),
+        };
+      });
+      saveNotes();
+      resetNoteForm();
+      renderNotes();
+      recordChange(activeRegion, "note-edit", true);
+      return;
+    }
     notes[activeRegion].push({
       id: String(Date.now()) + "-" + Math.random().toString(16).slice(2),
       text: text.slice(0, 800),
       createdAt: new Date().toISOString(),
+      updatedAt: "",
     });
-    noteInput.value = "";
+    resetNoteForm();
     saveNotes();
     renderNotes();
     recordChange(activeRegion, "note-add", true);
@@ -1012,8 +1087,6 @@
 
   window.addEventListener("resize", resize);
 
-  updateSavedCount();
-  syncHabitButtons();
   refreshButtons();
   renderEcho();
   bindPointer();
