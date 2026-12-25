@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#02040a" />
+    <meta name="theme-color" content="#050507" />
     <meta
       name="description"
       content="A far-future neural life map. School, Money, Health, and Plans connect to a goal you type on the page."
@@ -14,7 +14,7 @@
     <title>Life Map</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2302040a'/><circle cx='16' cy='16' r='6' fill='%237cf0ff'/></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23050507'/><circle cx='16' cy='16' r='6' fill='%237cf0ff'/></svg>"
     />
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -46,6 +46,22 @@
           />
           <button type="submit" class="primary">Save goal</button>
         </div>
+      </form>
+      <form class="checkin-form" id="checkin-form">
+        <label class="field-label" for="checkin-input">Daily update</label>
+        <div class="checkin-row">
+          <input
+            id="checkin-input"
+            name="checkin"
+            type="text"
+            maxlength="80"
+            autocomplete="off"
+            placeholder="One short update for today"
+          />
+          <button type="submit" class="primary" id="checkin-save">Log today</button>
+        </div>
+        <p class="checkin-status" id="checkin-status">Today not logged</p>
+        <p class="checkin-latest" id="checkin-latest" hidden></p>
       </form>
       <p class="echo" id="echo" hidden></p>
     </header>
@@ -113,7 +129,7 @@
       <ul class="note-list" id="note-list"></ul>
       <p class="panel-extra" id="panel-extra" hidden></p>
       <p class="privacy">
-        Notes and habits stay in this browser. They are not uploaded.
+        Notes, habits, and daily updates stay in this browser. They are not uploaded.
       </p>
     </section>
 

@@ -4,6 +4,7 @@
   const ECHO_KEY = "lifeMap.echo.v1";
   const GOAL_KEY = "lifeMap.goal.v1";
   const LAYOUT_KEY = "lifeMap.layout.v1";
+  const CHECKIN_KEY = "lifeMap.checkins.v1";
   const REGION_IDS = ["school", "money", "health", "plans"];
   const NOTE_NODE_CAP = 6;
   const DEFAULT_HABITS = {
@@ -88,6 +89,11 @@
   const regionButtons = Array.from(document.querySelectorAll(".region-btn"));
   const goalForm = document.getElementById("goal-form");
   const goalInput = document.getElementById("goal-input");
+  const checkinForm = document.getElementById("checkin-form");
+  const checkinInput = document.getElementById("checkin-input");
+  const checkinSave = document.getElementById("checkin-save");
+  const checkinStatus = document.getElementById("checkin-status");
+  const checkinLatest = document.getElementById("checkin-latest");
   const zoomIn = document.getElementById("zoom-in");
   const zoomOut = document.getElementById("zoom-out");
   const fitGraph = document.getElementById("fit-graph");
@@ -99,6 +105,8 @@
   let habits = loadHabits();
   let echo = loadEcho();
   let goal = loadGoal();
+  let checkins = loadCheckins();
+  let checkinDay = localDateKey();
   let pulseUntil = 0;
   let pulseIds = [];
   let graphNodes = [];
@@ -106,6 +114,7 @@
   let nodeById = {};
   let camera = { x: 0, y: 0, scale: 1 };
   let fitted = false;
+  let fittedWithStyles = false;
   let viewHeld = false;
   let hoverId = null;
   let layout = loadLayout();
@@ -474,6 +483,131 @@
       power += notes[other].length * 0.12 + (habits[other].on ? 0.4 : 0);
     });
     return power;
+  }
+
+  function localDateKey(when) {
+    const date = when || new Date();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return date.getFullYear() + "-" + month + "-" + day;
+  }
+
+  function isDateKey(value) {
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  }
+
+  function cleanCheckin(item) {
+    if (!item || typeof item !== "object" || !isDateKey(item.date)) {
+      return null;
+    }
+    const text = typeof item.text === "string" ? item.text.trim().slice(0, 80) : "";
+    if (!text) {
+      return null;
+    }
+    return {
+      date: item.date,
+      text: text,
+      loggedAt: typeof item.loggedAt === "string" ? item.loggedAt : "",
+    };
+  }
+
+  function cleanCheckins(parsed) {
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed && Array.isArray(parsed.entries)
+        ? parsed.entries
+        : [];
+    const byDate = {};
+    list.forEach(function (item) {
+      const clean = cleanCheckin(item);
+      if (clean) {
+        byDate[clean.date] = clean;
+      }
+    });
+    return Object.keys(byDate)
+      .sort()
+      .map(function (date) {
+        return byDate[date];
+      });
+  }
+
+  function loadCheckins() {
+    try {
+      return cleanCheckins(JSON.parse(localStorage.getItem(CHECKIN_KEY) || "null"));
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function saveCheckins() {
+    localStorage.setItem(CHECKIN_KEY, JSON.stringify(checkins));
+  }
+
+  function checkinForDay(day) {
+    return checkins.find(function (item) {
+      return item.date === day;
+    }) || null;
+  }
+
+  function todayCheckin() {
+    return checkinForDay(localDateKey());
+  }
+
+  function latestCheckin() {
+    return checkins.length ? checkins[checkins.length - 1] : null;
+  }
+
+  function circuitAlive() {
+    return Boolean(todayCheckin());
+  }
+
+  function circuitEnergy() {
+    return circuitAlive() ? 1 : 0.28;
+  }
+
+  function circuitPace() {
+    return circuitAlive() ? 1 : 0.36;
+  }
+
+  function formatDay(day) {
+    if (!isDateKey(day)) {
+      return "";
+    }
+    const parts = day.split("-");
+    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (Number.isNaN(date.getTime())) {
+      return day;
+    }
+    return date.toLocaleDateString();
+  }
+
+  function renderCheckin() {
+    const today = todayCheckin();
+    const latest = latestCheckin();
+    checkinStatus.textContent = today ? "Today logged" : "Today not logged";
+    checkinStatus.classList.toggle("is-logged", Boolean(today));
+    checkinSave.textContent = today ? "Update today" : "Log today";
+    if (document.activeElement !== checkinInput) {
+      checkinInput.value = today ? today.text : "";
+    }
+    if (latest) {
+      checkinLatest.hidden = false;
+      checkinLatest.textContent =
+        "Latest: " + latest.text + " · " + formatDay(latest.date);
+    } else {
+      checkinLatest.hidden = true;
+      checkinLatest.textContent = "";
+    }
+    app.classList.toggle("is-circuit-dim", !today);
+  }
+
+  function syncCheckinDay() {
+    const today = localDateKey();
+    if (today === checkinDay) {
+      return;
+    }
+    checkinDay = today;
+    renderCheckin();
   }
 
   function loadGoal() {
@@ -872,6 +1006,60 @@
     viewShift.y = usableMidY - height / 2;
     fitted = true;
     viewHeld = false;
+    fittedWithStyles = stylesLookReady();
+  }
+
+  function stylesLookReady() {
+    const topEl = document.querySelector(".top");
+    const dockEl = document.querySelector(".dock");
+    if (!topEl || !dockEl) {
+      return false;
+    }
+    const topStyle = window.getComputedStyle(topEl);
+    const dockStyle = window.getComputedStyle(dockEl);
+    return topStyle.position === "fixed" && dockStyle.position === "fixed";
+  }
+
+  function recoverFitAfterStyles() {
+    resize();
+    resizeField();
+    if (viewHeld) {
+      return;
+    }
+    if (!stylesLookReady() && fittedWithStyles) {
+      return;
+    }
+    if (!fittedWithStyles || !fitted) {
+      fitView();
+    }
+  }
+
+  function watchLateStyles() {
+    const links = document.querySelectorAll('link[rel="stylesheet"]');
+    links.forEach(function (link) {
+      if (link.sheet) {
+        return;
+      }
+      link.addEventListener("load", recoverFitAfterStyles);
+      link.addEventListener("error", recoverFitAfterStyles);
+    });
+    window.addEventListener("load", recoverFitAfterStyles);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(recoverFitAfterStyles).catch(function () {});
+    }
+    let tries = 0;
+    function pollStyles() {
+      recoverFitAfterStyles();
+      if (stylesLookReady() || tries >= 40) {
+        return;
+      }
+      tries += 1;
+      window.setTimeout(pollStyles, 50);
+    }
+    requestAnimationFrame(function () {
+      requestAnimationFrame(recoverFitAfterStyles);
+    });
+    pollStyles();
   }
 
   function project(node) {
@@ -880,8 +1068,10 @@
     const point = projectWorld(node.x, node.y, width, height);
     if (node.kind === "goal" && !reduceMotion) {
       const time = Date.now();
-      point.x += Math.sin(time / 860) * 4.2;
-      point.y += Math.cos(time / 1040) * 3.6;
+      const pace = circuitPace();
+      const amp = circuitAlive() ? 1 : 0.35;
+      point.x += Math.sin(time / (860 / pace)) * 4.2 * amp;
+      point.y += Math.cos(time / (1040 / pace)) * 3.6 * amp;
     }
     return point;
   }
@@ -933,36 +1123,45 @@
       height * 0.55,
       Math.max(width, height) * 0.78
     );
-    space.addColorStop(0, "#0a1830");
-    space.addColorStop(0.45, "#050b18");
-    space.addColorStop(1, "#02040a");
+    space.addColorStop(0, "#121216");
+    space.addColorStop(0.45, "#08080b");
+    space.addColorStop(1, "#040405");
     fieldCtx.fillStyle = space;
     fieldCtx.fillRect(0, 0, width, height);
 
-    const nebulaA = fieldCtx.createRadialGradient(
-      width * 0.22,
-      height * 0.28,
-      10,
-      width * 0.22,
-      height * 0.28,
-      width * 0.42
-    );
-    nebulaA.addColorStop(0, "rgba(80, 70, 180, 0.22)");
-    nebulaA.addColorStop(1, "rgba(80, 70, 180, 0)");
-    fieldCtx.fillStyle = nebulaA;
+    const sheen = fieldCtx.createLinearGradient(0, 0, width * 0.72, height * 0.58);
+    sheen.addColorStop(0, "rgba(255, 255, 255, 0.07)");
+    sheen.addColorStop(0.22, "rgba(210, 220, 230, 0.03)");
+    sheen.addColorStop(0.48, "rgba(255, 255, 255, 0)");
+    sheen.addColorStop(1, "rgba(255, 255, 255, 0)");
+    fieldCtx.fillStyle = sheen;
     fieldCtx.fillRect(0, 0, width, height);
 
-    const nebulaB = fieldCtx.createRadialGradient(
-      width * 0.82,
-      height * 0.72,
-      10,
-      width * 0.82,
-      height * 0.72,
-      width * 0.38
+    const gloss = fieldCtx.createRadialGradient(
+      width * 0.28,
+      height * 0.16,
+      8,
+      width * 0.28,
+      height * 0.16,
+      Math.max(width, height) * 0.46
     );
-    nebulaB.addColorStop(0, "rgba(20, 140, 170, 0.18)");
-    nebulaB.addColorStop(1, "rgba(20, 140, 170, 0)");
-    fieldCtx.fillStyle = nebulaB;
+    gloss.addColorStop(0, "rgba(230, 236, 242, 0.08)");
+    gloss.addColorStop(0.35, "rgba(180, 190, 200, 0.03)");
+    gloss.addColorStop(1, "rgba(180, 190, 200, 0)");
+    fieldCtx.fillStyle = gloss;
+    fieldCtx.fillRect(0, 0, width, height);
+
+    const edge = fieldCtx.createRadialGradient(
+      width * 0.82,
+      height * 0.84,
+      12,
+      width * 0.82,
+      height * 0.84,
+      width * 0.42
+    );
+    edge.addColorStop(0, "rgba(90, 110, 128, 0.08)");
+    edge.addColorStop(1, "rgba(90, 110, 128, 0)");
+    fieldCtx.fillStyle = edge;
     fieldCtx.fillRect(0, 0, width, height);
 
     const drift = reduceMotion ? 0 : time * 0.00002;
@@ -1109,9 +1308,11 @@
   }
 
   function drawLivingGoal(point, radius, time) {
-    const alive = goal ? 1 : 0.72;
-    const pulse = reduceMotion ? 0.55 : (Math.sin(time / 420) + 1) / 2;
-    const breath = radius + 14 + pulse * 10;
+    const circuit = circuitEnergy();
+    const pace = circuitPace();
+    const alive = (goal ? 1 : 0.72) * circuit;
+    const pulse = reduceMotion ? 0.55 : (Math.sin(time / (420 / pace)) + 1) / 2;
+    const breath = radius + 14 + pulse * (circuitAlive() ? 10 : 4);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     const coreGlow = ctx.createRadialGradient(point.x, point.y, radius * 0.2, point.x, point.y, breath + 28);
@@ -1124,8 +1325,8 @@
     ctx.fill();
 
     for (let ring = 0; ring < 3; ring += 1) {
-      const wave = reduceMotion ? 0 : ((time / (900 + ring * 280)) % 1);
-      const ringR = radius + 10 + ring * 8 + wave * 22;
+      const wave = reduceMotion ? 0 : ((time / ((900 + ring * 280) / pace)) % 1);
+      const ringR = radius + 10 + ring * 8 + wave * (circuitAlive() ? 22 : 8);
       ctx.beginPath();
       ctx.strokeStyle = "rgba(124, 240, 255, " + (0.42 - wave * 0.32) * alive + ")";
       ctx.lineWidth = 1.3;
@@ -1133,7 +1334,7 @@
       ctx.stroke();
     }
 
-    if (!reduceMotion) {
+    if (!reduceMotion && circuitAlive()) {
       const spin = time / 700;
       ctx.beginPath();
       ctx.strokeStyle = "rgba(244, 254, 255, 0.9)";
@@ -1334,7 +1535,7 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const width = ctx.measureText(text).width;
-    ctx.fillStyle = "rgba(2, 8, 16, 0.7)";
+    ctx.fillStyle = "rgba(6, 6, 8, 0.78)";
     ctx.fillRect(x - width / 2 - 4, y - 1, width + 8, 14);
     ctx.fillStyle = lit ? "rgba(231, 251, 255, 0.96)" : "rgba(180, 220, 230, 0.42)";
     ctx.fillText(text, x, y);
@@ -1373,18 +1574,28 @@
           pulseIds.indexOf(link.b) !== -1 ||
           pulseIds.indexOf(nodeA.regionId) !== -1 ||
           pulseIds.indexOf(nodeB.regionId) !== -1);
+      const goalCircuit = link.kind === "goal";
+      const circuit = goalCircuit ? circuitEnergy() : 1;
+      const pace = goalCircuit ? circuitPace() : 1;
       const base = hot
-        ? "rgba(244, 254, 255, 0.9)"
+        ? "rgba(244, 254, 255, " + (0.9 * circuit) + ")"
         : lit
-          ? link.kind === "goal"
-            ? "rgba(" + nodeA.rgb + ", 0.78)"
+          ? goalCircuit
+            ? "rgba(" + nodeA.rgb + ", " + (0.78 * circuit) + ")"
             : "rgba(124, 240, 255, 0.42)"
-          : "rgba(124, 240, 255, 0.12)";
+          : "rgba(124, 240, 255, " + (goalCircuit ? 0.12 * circuit : 0.12) + ")";
       const control = linkControl(a, b, index);
-      drawSynapse(a, control, b, base, hot ? 2.2 : lit ? 1.25 : 0.8, lit && !compact);
+      drawSynapse(
+        a,
+        control,
+        b,
+        base,
+        hot ? 2.2 : lit ? (goalCircuit && !circuitAlive() ? 0.9 : 1.25) : 0.8,
+        lit && !compact && (!goalCircuit || circuitAlive())
+      );
       if (!reduceMotion && lit) {
-        const towardGoal = link.kind === "goal";
-        const speed = towardGoal ? 900 : 1800;
+        const towardGoal = goalCircuit;
+        const speed = (towardGoal ? 900 : 1800) / pace;
         const travel = ((time / speed) + index * 0.11) % 1;
         const t = towardGoal && link.b === "goal" ? travel : towardGoal ? 1 - travel : travel;
         const bead = pointOnCurve(a, control, b, t);
@@ -1394,17 +1605,19 @@
         ctx.globalCompositeOperation = "lighter";
         ctx.beginPath();
         ctx.strokeStyle = hot
-          ? "rgba(244, 254, 255, 0.7)"
-          : "rgba(" + nodeA.rgb + ", 0.55)";
-        ctx.lineWidth = towardGoal ? 2.1 : hot ? 2.4 : 1.6;
+          ? "rgba(244, 254, 255, " + (0.7 * circuit) + ")"
+          : "rgba(" + nodeA.rgb + ", " + (0.55 * circuit) + ")";
+        ctx.lineWidth = towardGoal ? (circuitAlive() ? 2.1 : 1.2) : hot ? 2.4 : 1.6;
         ctx.moveTo(trail.x, trail.y);
         ctx.lineTo(bead.x, bead.y);
         ctx.stroke();
         ctx.beginPath();
-        ctx.fillStyle = hot || towardGoal ? "#ffffff" : "rgba(" + nodeA.rgb + ", 0.98)";
-        ctx.arc(bead.x, bead.y, towardGoal || hot ? 3 : 2.1, 0, Math.PI * 2);
+        ctx.fillStyle = hot || towardGoal
+          ? "rgba(255, 255, 255, " + circuit + ")"
+          : "rgba(" + nodeA.rgb + ", 0.98)";
+        ctx.arc(bead.x, bead.y, towardGoal || hot ? (circuitAlive() || !towardGoal ? 3 : 1.6) : 2.1, 0, Math.PI * 2);
         ctx.fill();
-        if (towardGoal) {
+        if (towardGoal && circuitAlive()) {
           const t2 = (t + 0.45) % 1;
           const bead2 = pointOnCurve(a, control, b, t2);
           ctx.beginPath();
@@ -1418,17 +1631,22 @@
 
     if (!reduceMotion && nodeById.goal) {
       const goalPoint = projected.goal || project(nodeById.goal);
+      const circuit = circuitEnergy();
+      const pace = circuitPace();
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      goalStreams.forEach(function (stream) {
-        const travel = (time * stream.speed + stream.offset) % 1;
+      goalStreams.forEach(function (stream, streamIndex) {
+        if (!circuitAlive() && streamIndex % 2 === 1) {
+          return;
+        }
+        const travel = (time * stream.speed * pace + stream.offset) % 1;
         const dist = stream.radius * (1 - travel) * camera.scale;
-        const wobble = Math.sin(time / 700 + stream.angle) * 10;
+        const wobble = Math.sin(time / 700 + stream.angle) * (circuitAlive() ? 10 : 4);
         const x = goalPoint.x + Math.cos(stream.angle + time / 5000) * (dist + wobble);
         const y = goalPoint.y + Math.sin(stream.angle + time / 5000) * (dist + wobble);
         ctx.beginPath();
-        ctx.fillStyle = "rgba(" + stream.rgb + ", " + (0.25 + travel * 0.6) + ")";
-        ctx.arc(x, y, 1.2 + travel * 1.6, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(" + stream.rgb + ", " + ((0.25 + travel * 0.6) * circuit) + ")";
+        ctx.arc(x, y, (1.2 + travel * 1.6) * (circuitAlive() ? 1 : 0.7), 0, Math.PI * 2);
         ctx.fill();
       });
       ctx.restore();
@@ -1474,6 +1692,7 @@
 
   function tick() {
     const time = Date.now();
+    syncCheckinDay();
     drawField(time);
     draw();
     requestAnimationFrame(tick);
@@ -1696,11 +1915,12 @@
   function exportData() {
     return {
       app: "life-map",
-      version: 3,
+      version: 4,
       savedAt: new Date().toISOString(),
       goal: goal,
       notes: notes,
       habits: habits,
+      checkins: checkins,
       echo: echo,
       layout: layout,
     };
@@ -1718,7 +1938,7 @@
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    setStatus("Saved a JSON file of the goal, notes, and habits.");
+    setStatus("Saved a JSON file of the goal, notes, habits, and daily updates.");
   }
 
   function applyLoaded(parsed) {
@@ -1730,8 +1950,11 @@
     const nextGoal = Object.prototype.hasOwnProperty.call(parsed, "goal")
       ? cleanGoal(parsed.goal)
       : null;
-    if (!nextNotes && !nextHabits && nextGoal === null) {
-      throw new Error("That file has no goal, notes, or habits.");
+    const nextCheckins = Object.prototype.hasOwnProperty.call(parsed, "checkins")
+      ? cleanCheckins(parsed.checkins)
+      : null;
+    if (!nextNotes && !nextHabits && nextGoal === null && nextCheckins === null) {
+      throw new Error("That file has no goal, notes, habits, or daily updates.");
     }
     if (nextGoal !== null) {
       saveGoal(nextGoal);
@@ -1744,6 +1967,11 @@
     if (nextHabits) {
       habits = nextHabits;
       localStorage.setItem(HABIT_KEY, JSON.stringify(habits));
+    }
+    if (nextCheckins) {
+      checkins = nextCheckins;
+      saveCheckins();
+      renderCheckin();
     }
     if (parsed.echo && typeof parsed.echo.message === "string") {
       saveEcho({
@@ -1766,7 +1994,7 @@
       syncHabitForm();
       renderNotes();
     }
-    setStatus("Loaded the goal, notes, and habits from the file.");
+    setStatus("Loaded the goal, notes, habits, and daily updates from the file.");
   }
 
   function zoomBy(factor, origin) {
@@ -1928,6 +2156,35 @@
     pulseUntil = Date.now() + 1600;
   });
 
+  checkinForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    const text = checkinInput.value.trim().slice(0, 80);
+    if (!text) {
+      return;
+    }
+    const day = localDateKey();
+    checkins = checkins.filter(function (item) {
+      return item.date !== day;
+    });
+    checkins.push({
+      date: day,
+      text: text,
+      loggedAt: new Date().toISOString(),
+    });
+    checkins.sort(function (a, b) {
+      return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    });
+    saveCheckins();
+    checkinDay = day;
+    renderCheckin();
+    saveEcho({
+      message: "Today's update keeps the circuit toward " + goalLabel() + " alive.",
+      affected: REGION_IDS.slice(),
+    });
+    pulseIds = REGION_IDS.concat(["goal"]);
+    pulseUntil = Date.now() + 1600;
+  });
+
   closeBtn.addEventListener("click", clearPanel);
   noteCancel.addEventListener("click", resetNoteForm);
   saveJson.addEventListener("click", downloadJson);
@@ -2060,9 +2317,11 @@
   goalInput.value = goal;
   refreshButtons();
   renderEcho();
+  renderCheckin();
   rebuildGraph(true);
   bindGraph();
   resize();
   resizeField();
+  watchLateStyles();
   tick();
 })();
