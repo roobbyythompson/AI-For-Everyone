@@ -1,15 +1,15 @@
 :root {
-  --bg: #070706;
-  --ink: #f3efe6;
-  --muted: #a89f90;
-  --line: rgba(196, 165, 116, 0.28);
-  --amber: #e0b15a;
-  --panel: #10100e;
-  --field: #0b0b0a;
-  --school: #e4d2b0;
+  --bg: #161618;
+  --ink: #dcddde;
+  --muted: #8b8e96;
+  --line: rgba(154, 160, 171, 0.28);
+  --accent: #a882ff;
+  --panel: #1e1e22;
+  --field: #121214;
+  --school: #d7c4a3;
   --money: #e0b15a;
   --health: #d08978;
-  --plans: #9eb4b2;
+  --plans: #8fb8b4;
   --tap: 48px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -27,14 +27,14 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: "Segoe UI", system-ui, sans-serif;
 }
 
 body {
   min-height: 100dvh;
 }
 
-.matrix {
+.field {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -46,16 +46,16 @@ body {
 .app {
   position: relative;
   z-index: 1;
-  width: min(100%, 520px);
+  width: min(100%, 560px);
   margin: 0 auto;
   height: 100dvh;
   padding:
-    calc(12px + var(--safe-top))
-    16px
-    calc(12px + var(--safe-bottom));
+    calc(10px + var(--safe-top))
+    14px
+    calc(10px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow: hidden;
 }
 
@@ -65,17 +65,17 @@ body {
 
 .eyebrow {
   margin: 0;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  font-size: 0.68rem;
-  color: var(--amber);
+  font-size: 0.66rem;
+  color: var(--accent);
 }
 
 h1 {
-  margin: 2px 0 0;
-  font-size: 1.45rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  margin: 1px 0 0;
+  font-size: 1.35rem;
+  font-weight: 560;
+  letter-spacing: 0.02em;
 }
 
 .goal-form {
@@ -94,7 +94,7 @@ h1 {
   width: 100%;
   min-height: var(--tap);
   border: 1px solid var(--line);
-  background: rgba(11, 11, 10, 0.92);
+  background: rgba(18, 18, 20, 0.92);
   color: var(--ink);
   font: inherit;
   font-size: 16px;
@@ -113,7 +113,7 @@ h1 {
 .habit-state {
   margin: 6px 0 0;
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   line-height: 1.4;
 }
 
@@ -121,23 +121,41 @@ h1 {
   color: var(--ink);
   padding: 8px 10px;
   border: 1px solid var(--line);
-  background: rgba(7, 7, 6, 0.78);
+  background: rgba(30, 30, 34, 0.82);
 }
 
 .stage {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--line);
-  background: rgba(7, 7, 6, 0.42);
+  background: rgba(18, 18, 20, 0.55);
 }
 
 .network {
   width: 100%;
   height: 100%;
   display: block;
-  touch-action: manipulation;
-  cursor: pointer;
+  touch-action: none;
+  cursor: grab;
+}
+
+.network.is-dragging {
+  cursor: grabbing;
+}
+
+.graph-controls {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+
+.graph-controls .quiet {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
 }
 
 .panel {
@@ -146,13 +164,13 @@ h1 {
   max-height: 46dvh;
   overflow: auto;
   border-top: 1px solid var(--line);
-  padding: 10px 8px 8px;
-  background: rgba(7, 7, 6, 0.78);
+  padding: 10px 6px 8px;
+  background: rgba(22, 22, 24, 0.9);
 }
 
 .app.is-open .stage {
-  flex: 0 1 18dvh;
-  min-height: 96px;
+  flex: 0 1 34dvh;
+  min-height: 176px;
 }
 
 .app.is-open .panel {
@@ -165,7 +183,7 @@ h1 {
 .links-title,
 .field-label {
   margin: 0;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--muted);
@@ -173,8 +191,8 @@ h1 {
 
 .panel h2 {
   margin: 2px 0 0;
-  font-size: 1.15rem;
-  font-weight: 500;
+  font-size: 1.12rem;
+  font-weight: 560;
 }
 
 .note-form,
@@ -190,7 +208,7 @@ h1 {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 0;
-  background: rgba(11, 11, 10, 0.92);
+  background: rgba(18, 18, 20, 0.94);
   color: var(--ink);
   font: inherit;
   font-size: 16px;
@@ -214,11 +232,12 @@ h1 {
 .file-label,
 .region-btn,
 .note-delete,
-.note-edit-btn {
+.note-edit-btn,
+.link-open {
   min-height: var(--tap);
   border: 1px solid var(--line);
   border-radius: 0;
-  background: rgba(7, 7, 6, 0.78);
+  background: rgba(22, 22, 24, 0.86);
   color: var(--ink);
   font: inherit;
   font-size: 0.92rem;
@@ -226,8 +245,8 @@ h1 {
 }
 
 .primary {
-  border-color: var(--amber);
-  color: var(--amber);
+  border-color: var(--accent);
+  color: #efe8ff;
 }
 
 .quiet,
@@ -287,9 +306,20 @@ h1 {
   line-height: 1.4;
 }
 
+.link-open {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  padding: 8px 10px;
+}
+
 .note-text {
   margin: 0;
   white-space: pre-wrap;
+}
+
+.note-item.is-focus {
+  background: rgba(168, 130, 255, 0.08);
 }
 
 .note-meta {
@@ -330,7 +360,7 @@ h1 {
 .region-btn {
   padding: 6px 2px;
   font-size: 0.78rem;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -342,7 +372,7 @@ h1 {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--amber);
+  background: var(--accent);
 }
 
 .region-btn[data-region="school"] .swatch { background: var(--school); }
@@ -352,9 +382,9 @@ h1 {
 
 .region-btn.is-active,
 .region-btn.is-lifted {
-  border-color: var(--amber);
+  border-color: var(--accent);
   color: var(--ink);
-  background: rgba(16, 14, 10, 0.92);
+  background: rgba(36, 32, 48, 0.94);
 }
 
 .region-btn.is-active[data-region="school"] { border-color: var(--school); }
@@ -377,25 +407,31 @@ h1 {
     padding-right: 12px;
   }
 
+  .graph-controls {
+    display: none;
+  }
+
+  .echo {
+    max-height: 3.4em;
+    overflow: auto;
+  }
+
   h1 {
-    font-size: 1.2rem;
+    font-size: 1.15rem;
   }
 
   .app.is-open .hint,
   .app.is-open .eyebrow,
-  .app.is-open .goal-form {
+  .app.is-open .goal-form,
+  .app.is-open .echo,
+  .app.is-open .graph-controls,
+  .app.is-open .tools {
     display: none;
   }
 
   .app.is-open .stage {
-    flex-basis: 16dvh;
-    min-height: 88px;
-  }
-
-  .app.is-open .echo {
-    font-size: 0.75rem;
-    max-height: 3.2em;
-    overflow: auto;
+    flex-basis: 28dvh;
+    min-height: 148px;
   }
 
   .panel {
@@ -419,18 +455,24 @@ h1 {
   }
 }
 
+@media (max-width: 719px) {
+  .app.is-open .graph-controls {
+    display: none;
+  }
+}
+
 @media (min-width: 720px) {
   .app {
-    width: min(100%, 920px);
-    padding-left: 28px;
-    padding-right: 28px;
+    width: min(100%, 1080px);
+    padding-left: 24px;
+    padding-right: 24px;
   }
 
   .app.is-open {
     display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
-    grid-template-rows: auto 1fr auto auto auto;
-    column-gap: 24px;
+    grid-template-columns: 1.25fr 0.75fr;
+    grid-template-rows: auto 1fr auto auto auto auto auto;
+    column-gap: 20px;
   }
 
   .app.is-open .top {
@@ -445,29 +487,36 @@ h1 {
 
   .app.is-open .panel {
     grid-column: 2;
-    grid-row: 2 / 4;
+    grid-row: 2 / 5;
     max-height: 100%;
     min-height: 0;
     border-top: 0;
     border-left: 1px solid var(--line);
-    padding: 0 0 0 18px;
+    padding: 0 0 0 16px;
   }
 
   .app.is-open .panel-actions {
     grid-column: 2;
-    grid-row: 4;
+    grid-row: 5;
   }
 
-  .app.is-open .tools {
+  .app.is-open .graph-controls {
     grid-column: 1;
     grid-row: 3;
   }
 
-  .app.is-open .tool-status {
-    grid-column: 1 / -1;
+  .app.is-open .tools {
+    grid-column: 1;
+    grid-row: 4;
   }
 
   .app.is-open .regions {
     grid-column: 1 / -1;
+    grid-row: 6;
+  }
+
+  .app.is-open .tool-status {
+    grid-column: 1 / -1;
+    grid-row: 7;
   }
 }

@@ -4,7 +4,7 @@ Progress of my school work for the next 2 years.
 
 ## Life Map
 
-`index.html` is a mobile-friendly 2D neural life map. A moving grid sits behind the network. Type an ultimate goal on the page. School, Money, Health, and Plans lead toward that goal. Tap a region, then type a note or log a habit. A change in one region updates the linked regions, and a short line says what changed.
+`index.html` is a mobile-friendly graph of linked notes. Circles are notes. Lines are the links between them. School, Money, Health, Plans, habits, and saved notes form clusters around a goal you type on the page. Drag to move the graph, pinch or use the zoom buttons, and tap a note to open it. Type a note or log a habit on the page. A change in one region updates the linked regions, and a short line says what changed.
 
 The goal, notes, and habits stay in the browser on the device you are using. They are saved with local storage. Use Save JSON to download a copy, and Load JSON to read that file back into the app. The file stays on the device. The goal and notes are not uploaded, and they are not stored in this GitHub repository. Use the same browser and the same address each time if you want the browser copy to come back. Clearing site data for that address removes the browser copy. The JSON file is a separate backup.
 
@@ -16,7 +16,7 @@ From this folder:
 python3 -m http.server 8000
 ```
 
-Then visit [http://localhost:8000](http://localhost:8000). Tap a node or a region button.
+Then visit [http://localhost:8000](http://localhost:8000). Drag the graph, tap a note, or use a region button.
 
 ### Open it on a phone
 
@@ -24,9 +24,9 @@ The source is on GitHub: [https://github.com/roobbyythompson/AI-For-Everyone](ht
 
 GitHub's file view does not run the page. On a phone, open this address in Safari or Chrome:
 
-[https://htmlpreview.github.io/?https://github.com/roobbyythompson/AI-For-Everyone/blob/main/index.html](https://htmlpreview.github.io/?https://github.com/roobbyythompson/AI-For-Everyone/blob/main/index.html)
+[https://htmlpreview.github.io/?https://github.com/roobbyythompson/AI-For-Everyone/blob/cursor/2d-neural-network-ca52/index.html](https://htmlpreview.github.io/?https://github.com/roobbyythompson/AI-For-Everyone/blob/cursor/2d-neural-network-ca52/index.html)
 
-Wait a few seconds for the preview to load. Type a goal, tap a node, open a region, type a note, or log a habit. Save JSON downloads the goal, notes, and habits. Load JSON reads that file back.
+Wait a few seconds for the preview to load. Type a goal, drag the graph, tap a note, type a note, or log a habit. Save JSON downloads the goal, notes, and habits. Load JSON reads that file back.
 
 You can also copy `index.html`, `styles.css`, and `app.js` onto the phone and open `index.html`, or serve the folder on the same Wi-Fi:
 
