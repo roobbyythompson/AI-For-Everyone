@@ -27,34 +27,33 @@
     school: {
       name: "School",
       kicker: "Learning",
-      extra:
-        "First Model Lab is a finished course project: look at data, clean it, pick clues, teach a model, and test one day.",
-      color: "#d7c4a3",
-      rgb: "215, 196, 163",
+      extra: "",
+      color: "#8fd4ff",
+      rgb: "143, 212, 255",
       seed: { x: -168, y: -118 },
     },
     money: {
       name: "Money",
       kicker: "Choices",
       extra: "",
-      color: "#e0b15a",
-      rgb: "224, 177, 90",
+      color: "#ffd27a",
+      rgb: "255, 210, 122",
       seed: { x: 168, y: -118 },
     },
     health: {
       name: "Health",
       kicker: "Wellbeing",
       extra: "",
-      color: "#d08978",
-      rgb: "208, 137, 120",
+      color: "#ff8fb3",
+      rgb: "255, 143, 179",
       seed: { x: -168, y: 86 },
     },
     plans: {
       name: "Plans",
       kicker: "Next steps",
       extra: "",
-      color: "#8fb8b4",
-      rgb: "143, 184, 180",
+      color: "#7dffd2",
+      rgb: "125, 255, 210",
       seed: { x: 168, y: 86 },
     },
   };
@@ -111,14 +110,16 @@
   let gesture = null;
   let pinchStart = null;
 
-  const motes = [];
-  for (let i = 0; i < 36; i += 1) {
-    motes.push({
+  const stars = [];
+  for (let i = 0; i < 140; i += 1) {
+    const layer = i % 3;
+    stars.push({
       x: Math.random(),
       y: Math.random(),
-      r: 0.6 + Math.random() * 1.4,
-      s: 0.08 + Math.random() * 0.18,
-      a: 0.08 + Math.random() * 0.16,
+      r: layer === 0 ? 0.5 : layer === 1 ? 0.9 : 1.4,
+      s: 0.012 + layer * 0.018,
+      a: 0.25 + layer * 0.22,
+      layer: layer,
     });
   }
 
@@ -401,8 +402,8 @@
       vy: 0,
       radius: goal ? 16 : 13,
       mass: 2.4,
-      color: goal ? "#f2f0ea" : "#c9c4d8",
-      rgb: goal ? "242, 240, 234" : "201, 196, 216",
+      color: goal ? "#f4feff" : "#9fefff",
+      rgb: goal ? "244, 254, 255" : "159, 239, 255",
     });
 
     REGION_IDS.forEach(function (id) {
@@ -642,89 +643,180 @@
     const width = window.innerWidth;
     const height = window.innerHeight;
     fieldCtx.clearRect(0, 0, width, height);
-    fieldCtx.fillStyle = "#161618";
-    fieldCtx.fillRect(0, 0, width, height);
-    const drift = reduceMotion ? 0 : time * 0.00004;
-    motes.forEach(function (mote, index) {
-      const x = ((mote.x + drift * mote.s * 8 + index * 0.01) % 1) * width;
-      const y = ((mote.y + Math.sin(time / 1800 + index) * 0.01) % 1) * height;
-      fieldCtx.beginPath();
-      fieldCtx.fillStyle = "rgba(168, 130, 255, " + mote.a + ")";
-      fieldCtx.arc(x, y, mote.r, 0, Math.PI * 2);
-      fieldCtx.fill();
-    });
-    const glow = fieldCtx.createRadialGradient(
+    const space = fieldCtx.createRadialGradient(
       width * 0.5,
-      height * 0.42,
+      height * 0.38,
       20,
       width * 0.5,
-      height * 0.5,
-      Math.max(width, height) * 0.62
+      height * 0.55,
+      Math.max(width, height) * 0.78
     );
-    glow.addColorStop(0, "rgba(168, 130, 255, 0.08)");
-    glow.addColorStop(1, "rgba(22, 22, 24, 0)");
-    fieldCtx.fillStyle = glow;
+    space.addColorStop(0, "#0a1830");
+    space.addColorStop(0.45, "#050b18");
+    space.addColorStop(1, "#02040a");
+    fieldCtx.fillStyle = space;
     fieldCtx.fillRect(0, 0, width, height);
+
+    const nebulaA = fieldCtx.createRadialGradient(
+      width * 0.22,
+      height * 0.28,
+      10,
+      width * 0.22,
+      height * 0.28,
+      width * 0.42
+    );
+    nebulaA.addColorStop(0, "rgba(80, 70, 180, 0.22)");
+    nebulaA.addColorStop(1, "rgba(80, 70, 180, 0)");
+    fieldCtx.fillStyle = nebulaA;
+    fieldCtx.fillRect(0, 0, width, height);
+
+    const nebulaB = fieldCtx.createRadialGradient(
+      width * 0.82,
+      height * 0.72,
+      10,
+      width * 0.82,
+      height * 0.72,
+      width * 0.38
+    );
+    nebulaB.addColorStop(0, "rgba(20, 140, 170, 0.18)");
+    nebulaB.addColorStop(1, "rgba(20, 140, 170, 0)");
+    fieldCtx.fillStyle = nebulaB;
+    fieldCtx.fillRect(0, 0, width, height);
+
+    const drift = reduceMotion ? 0 : time * 0.00002;
+    stars.forEach(function (star, index) {
+      const x = ((star.x + drift * star.s * (star.layer + 1) * 6) % 1) * width;
+      const y = ((star.y + Math.sin(time / 2400 + index) * 0.004 * star.layer) % 1) * height;
+      fieldCtx.beginPath();
+      fieldCtx.fillStyle = "rgba(220, 245, 255, " + star.a + ")";
+      fieldCtx.arc(x, y, star.r, 0, Math.PI * 2);
+      fieldCtx.fill();
+      if (star.layer === 2) {
+        fieldCtx.beginPath();
+        fieldCtx.fillStyle = "rgba(124, 240, 255, 0.16)";
+        fieldCtx.arc(x, y, star.r + 2.2, 0, Math.PI * 2);
+        fieldCtx.fill();
+      }
+    });
   }
 
-  function drawSynapse(a, b, color, width, lit) {
+  function linkControl(a, b, index) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const bend = (index % 2 === 0 ? 1 : -1) * Math.min(26, dist * 0.14);
+    return {
+      x: (a.x + b.x) / 2 - (dy / dist) * bend,
+      y: (a.y + b.y) / 2 + (dx / dist) * bend,
+    };
+  }
+
+  function pointOnCurve(a, control, b, t) {
+    const u = 1 - t;
+    return {
+      x: u * u * a.x + 2 * u * t * control.x + t * t * b.x,
+      y: u * u * a.y + 2 * u * t * control.y + t * t * b.y,
+    };
+  }
+
+  function drawSynapse(a, control, b, color, width, lit) {
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
+    ctx.quadraticCurveTo(control.x, control.y, b.x, b.y);
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.stroke();
     if (lit) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.strokeStyle = color.replace(/[\d.]+\)$/, "0.16)");
-      ctx.lineWidth = width + 3.2;
+      ctx.quadraticCurveTo(control.x, control.y, b.x, b.y);
+      ctx.strokeStyle = color.replace(/[\d.]+\)$/, "0.18)");
+      ctx.lineWidth = width + 5;
       ctx.stroke();
+      ctx.restore();
     }
   }
 
   function drawNodeShape(point, node, lit, active, time) {
-    const radius = Math.max(3.2, node.radius * camera.scale);
-    const glow = lit ? radius + 10 : radius + 4;
+    const radius = Math.max(3.4, node.radius * camera.scale);
+    const depth = node.kind === "note" || node.kind === "habit" ? 0.72 : 1;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const halo = ctx.createRadialGradient(
+      point.x,
+      point.y,
+      radius * 0.2,
+      point.x,
+      point.y,
+      radius + (lit ? 22 : 10) * depth
+    );
+    halo.addColorStop(0, "rgba(" + node.rgb + ", " + (lit ? 0.55 : 0.16) + ")");
+    halo.addColorStop(0.45, "rgba(" + node.rgb + ", " + (lit ? 0.18 : 0.05) + ")");
+    halo.addColorStop(1, "rgba(" + node.rgb + ", 0)");
+    ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.fillStyle = lit
-      ? "rgba(" + node.rgb + ", 0.16)"
-      : "rgba(" + node.rgb + ", 0.05)";
-    ctx.arc(point.x, point.y, glow, 0, Math.PI * 2);
+    ctx.arc(point.x, point.y, radius + (lit ? 22 : 10) * depth, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+
+    const core = ctx.createRadialGradient(
+      point.x - radius * 0.28,
+      point.y - radius * 0.32,
+      radius * 0.1,
+      point.x,
+      point.y,
+      radius
+    );
+    core.addColorStop(0, lit ? "#ffffff" : "rgba(255, 255, 255, 0.45)");
+    core.addColorStop(0.35, lit ? node.color : "rgba(" + node.rgb + ", 0.45)");
+    core.addColorStop(1, lit ? "rgba(" + node.rgb + ", 0.85)" : "rgba(" + node.rgb + ", 0.22)");
     ctx.beginPath();
-    ctx.fillStyle = lit ? node.color : "rgba(" + node.rgb + ", 0.38)";
+    ctx.fillStyle = core;
     ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
     ctx.fill();
+
+    if (node.kind === "region" || node.kind === "goal") {
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(" + node.rgb + ", " + (lit ? 0.7 : 0.25) + ")";
+      ctx.lineWidth = 1.1;
+      ctx.arc(point.x, point.y, radius + 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     if (node.kind === "habit" && habits[node.regionId] && habits[node.regionId].on) {
       ctx.beginPath();
-      ctx.strokeStyle = "rgba(242, 240, 234, 0.8)";
+      ctx.strokeStyle = "rgba(244, 254, 255, 0.9)";
       ctx.lineWidth = 1.4;
-      ctx.arc(point.x, point.y, radius + 3, 0, Math.PI * 2);
+      ctx.arc(point.x, point.y, radius + 3.5, 0, Math.PI * 2);
       ctx.stroke();
     }
     if (active) {
       ctx.beginPath();
-      ctx.strokeStyle = "#f2f0ea";
+      ctx.strokeStyle = "#e9feff";
       ctx.lineWidth = 1.6;
-      ctx.arc(point.x, point.y, radius + 5, 0, Math.PI * 2);
+      ctx.arc(point.x, point.y, radius + 7, 0, Math.PI * 2);
       ctx.stroke();
     }
     if (!reduceMotion && lit && (node.kind === "region" || node.kind === "goal")) {
-      const spin = (time / 820) % (Math.PI * 2);
+      const spin = (time / 900) % (Math.PI * 2);
       ctx.beginPath();
-      ctx.strokeStyle = "rgba(" + node.rgb + ", 0.8)";
-      ctx.lineWidth = 1.5;
-      ctx.arc(point.x, point.y, radius + 7, spin, spin + 0.85);
+      ctx.strokeStyle = "rgba(" + node.rgb + ", 0.95)";
+      ctx.lineWidth = 1.7;
+      ctx.arc(point.x, point.y, radius + 8, spin, spin + 0.7);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(180, 140, 255, 0.55)";
+      ctx.lineWidth = 1.1;
+      ctx.arc(point.x, point.y, radius + 11, -spin, -spin + 0.45);
       ctx.stroke();
     }
     if (node.kind === "goal" && !reduceMotion) {
-      const breath = 5 + Math.sin(time / 460) * 2.4;
+      const breath = 6 + Math.sin(time / 480) * 3;
       ctx.beginPath();
-      ctx.strokeStyle = "rgba(242, 240, 234, 0.28)";
+      ctx.strokeStyle = "rgba(124, 240, 255, 0.35)";
       ctx.lineWidth = 1.2;
-      ctx.arc(point.x, point.y, radius + breath + 8, 0, Math.PI * 2);
+      ctx.arc(point.x, point.y, radius + breath + 10, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
@@ -734,23 +826,41 @@
     const cy = height * 0.48;
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 7; i += 1) {
-      const spin = reduceMotion ? i : time / (4200 + i * 380);
+    for (let i = 0; i < 5; i += 1) {
+      const spin = reduceMotion ? i * 0.4 : time / (5200 + i * 420);
       ctx.beginPath();
-      ctx.strokeStyle = "rgba(168, 130, 255, " + (0.07 + (i % 3) * 0.02) + ")";
+      ctx.strokeStyle = "rgba(124, 240, 255, " + (0.05 + (i % 2) * 0.03) + ")";
       ctx.lineWidth = 1;
       ctx.ellipse(
         cx,
         cy,
-        width * (0.18 + i * 0.07),
-        height * (0.16 + i * 0.055),
+        width * (0.2 + i * 0.08),
+        height * (0.16 + i * 0.06),
         spin,
         0,
         Math.PI * 2
       );
       ctx.stroke();
     }
+    const haze = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.min(width, height) * 0.42);
+    haze.addColorStop(0, "rgba(124, 240, 255, 0.08)");
+    haze.addColorStop(1, "rgba(124, 240, 255, 0)");
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 0, width, height);
     ctx.restore();
+
+    ctx.strokeStyle = "rgba(124, 240, 255, 0.45)";
+    ctx.lineWidth = 1;
+    const mark = 14;
+    [[10, 10, 1, 1], [width - 10, 10, -1, 1], [10, height - 10, 1, -1], [width - 10, height - 10, -1, -1]].forEach(
+      function (corner) {
+        ctx.beginPath();
+        ctx.moveTo(corner[0], corner[1] + corner[3] * mark);
+        ctx.lineTo(corner[0], corner[1]);
+        ctx.lineTo(corner[0] + corner[2] * mark, corner[1]);
+        ctx.stroke();
+      }
+    );
   }
 
   function drawLabel(text, x, y, lit) {
@@ -758,9 +868,9 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const width = ctx.measureText(text).width;
-    ctx.fillStyle = "rgba(22, 22, 24, 0.72)";
+    ctx.fillStyle = "rgba(2, 8, 16, 0.7)";
     ctx.fillRect(x - width / 2 - 4, y - 1, width + 8, 14);
-    ctx.fillStyle = lit ? "rgba(220, 221, 222, 0.96)" : "rgba(220, 221, 222, 0.4)";
+    ctx.fillStyle = lit ? "rgba(231, 251, 255, 0.96)" : "rgba(180, 220, 230, 0.42)";
     ctx.fillText(text, x, y);
     ctx.textBaseline = "alphabetic";
   }
@@ -798,23 +908,34 @@
           pulseIds.indexOf(nodeA.regionId) !== -1 ||
           pulseIds.indexOf(nodeB.regionId) !== -1);
       const base = hot
-        ? "rgba(242, 240, 234, 0.82)"
+        ? "rgba(244, 254, 255, 0.9)"
         : lit
           ? link.kind === "goal"
-            ? "rgba(" + nodeA.rgb + ", 0.62)"
-            : "rgba(154, 160, 171, 0.55)"
-          : "rgba(154, 160, 171, 0.16)";
-      drawSynapse(a, b, base, hot ? 2.1 : lit ? 1.15 : 0.8, lit && !compact);
-      if (!reduceMotion && lit && (link.kind === "goal" || link.kind === "region")) {
-        const t = ((time / 1500) + index * 0.13) % 1;
-        const beadX = a.x + (b.x - a.x) * t;
-        const beadY = a.y + (b.y - a.y) * t;
+            ? "rgba(" + nodeA.rgb + ", 0.78)"
+            : "rgba(124, 240, 255, 0.42)"
+          : "rgba(124, 240, 255, 0.12)";
+      const control = linkControl(a, b, index);
+      drawSynapse(a, control, b, base, hot ? 2.2 : lit ? 1.25 : 0.8, lit && !compact);
+      if (!reduceMotion && lit) {
+        const speed = link.kind === "goal" ? 1200 : 1800;
+        const t = ((time / speed) + index * 0.11) % 1;
+        const bead = pointOnCurve(a, control, b, t);
+        const trail = pointOnCurve(a, control, b, Math.max(0, t - 0.08));
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
         ctx.beginPath();
-        ctx.fillStyle = hot
-          ? "rgba(242, 240, 234, 0.95)"
-          : "rgba(" + nodeA.rgb + ", 0.92)";
-        ctx.arc(beadX, beadY, hot ? 2.8 : 1.8, 0, Math.PI * 2);
+        ctx.strokeStyle = hot
+          ? "rgba(244, 254, 255, 0.7)"
+          : "rgba(" + nodeA.rgb + ", 0.55)";
+        ctx.lineWidth = hot ? 2.4 : 1.6;
+        ctx.moveTo(trail.x, trail.y);
+        ctx.lineTo(bead.x, bead.y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.fillStyle = hot ? "#ffffff" : "rgba(" + nodeA.rgb + ", 0.98)";
+        ctx.arc(bead.x, bead.y, hot ? 3 : 2.1, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
     });
 
@@ -1020,7 +1141,7 @@
       panelExtra.hidden = true;
       panelExtra.textContent = "";
     }
-    hint.textContent = region.name + " is open. Drag the graph or tap another note.";
+    hint.textContent = region.name + " is open. Drag the field or tap another node.";
     renderLinks();
     regionButtons.forEach(function (button) {
       button.classList.toggle(
@@ -1047,7 +1168,7 @@
     app.classList.remove("is-open");
     panel.hidden = true;
     panelActions.hidden = true;
-    hint.textContent = "Drag the graph. Tap a note to open it.";
+    hint.textContent = "Drag the field. Tap a node to open it.";
     regionButtons.forEach(function (button) {
       button.classList.remove("is-active");
     });

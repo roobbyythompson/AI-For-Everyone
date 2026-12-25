@@ -1,15 +1,15 @@
 :root {
-  --bg: #161618;
-  --ink: #dcddde;
-  --muted: #8b8e96;
-  --line: rgba(154, 160, 171, 0.28);
-  --accent: #a882ff;
-  --panel: #1e1e22;
-  --field: #121214;
-  --school: #d7c4a3;
-  --money: #e0b15a;
-  --health: #d08978;
-  --plans: #8fb8b4;
+  --bg: #02040a;
+  --ink: #e7fbff;
+  --muted: #8fb4c4;
+  --line: rgba(124, 240, 255, 0.28);
+  --accent: #7cf0ff;
+  --plasma: #b48cff;
+  --panel: rgba(6, 16, 28, 0.72);
+  --school: #8fd4ff;
+  --money: #ffd27a;
+  --health: #ff8fb3;
+  --plans: #7dffd2;
   --tap: 48px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -34,13 +34,29 @@ body {
   min-height: 100dvh;
 }
 
-.field {
+.field,
+.scan {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 0;
   pointer-events: none;
+}
+
+.field {
+  z-index: 0;
+}
+
+.scan {
+  z-index: 2;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(124, 240, 255, 0.035) 0 1px,
+      transparent 1px 4px
+    );
+  mix-blend-mode: screen;
+  opacity: 0.45;
 }
 
 .app {
@@ -59,23 +75,60 @@ body {
   overflow: hidden;
 }
 
+.holo {
+  position: relative;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, rgba(124, 240, 255, 0.08), transparent 28%),
+    var(--panel);
+  box-shadow:
+    inset 0 0 24px rgba(124, 240, 255, 0.08),
+    0 0 28px rgba(40, 120, 180, 0.12);
+}
+
+.holo::before,
+.holo::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+}
+
+.holo::before {
+  top: -1px;
+  left: -1px;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.holo::after {
+  right: -1px;
+  bottom: -1px;
+  border-left: 0;
+  border-top: 0;
+}
+
 .top {
-  text-align: left;
+  padding: 10px 12px 12px;
 }
 
 .eyebrow {
   margin: 0;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.28em;
   text-transform: uppercase;
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   color: var(--accent);
 }
 
 h1 {
-  margin: 1px 0 0;
-  font-size: 1.35rem;
+  margin: 2px 0 0;
+  font-size: 1.4rem;
   font-weight: 560;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 18px rgba(124, 240, 255, 0.45);
 }
 
 .goal-form {
@@ -90,14 +143,21 @@ h1 {
   gap: 8px;
 }
 
-.goal-row input {
+.goal-row input,
+.note-form textarea,
+.habit-form input,
+.note-edit {
   width: 100%;
-  min-height: var(--tap);
   border: 1px solid var(--line);
-  background: rgba(18, 18, 20, 0.92);
+  background: rgba(2, 8, 16, 0.82);
   color: var(--ink);
   font: inherit;
   font-size: 16px;
+  box-shadow: inset 0 0 16px rgba(124, 240, 255, 0.06);
+}
+
+.goal-row input {
+  min-height: var(--tap);
   padding: 0 12px;
 }
 
@@ -121,16 +181,14 @@ h1 {
   color: var(--ink);
   padding: 8px 10px;
   border: 1px solid var(--line);
-  background: rgba(30, 30, 34, 0.82);
+  background: rgba(4, 18, 28, 0.8);
 }
 
 .stage {
-  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  background: rgba(18, 18, 20, 0.55);
+  background: rgba(2, 6, 14, 0.35);
 }
 
 .network {
@@ -163,9 +221,7 @@ h1 {
   min-height: 0;
   max-height: 46dvh;
   overflow: auto;
-  border-top: 1px solid var(--line);
-  padding: 10px 6px 8px;
-  background: rgba(22, 22, 24, 0.9);
+  padding: 12px 12px 10px;
 }
 
 .app.is-open .stage {
@@ -184,15 +240,16 @@ h1 {
 .field-label {
   margin: 0;
   font-size: 0.66rem;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--accent);
 }
 
 .panel h2 {
   margin: 2px 0 0;
   font-size: 1.12rem;
   font-weight: 560;
+  letter-spacing: 0.04em;
 }
 
 .note-form,
@@ -205,13 +262,6 @@ h1 {
 .note-form textarea,
 .habit-form input,
 .note-edit {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 0;
-  background: rgba(18, 18, 20, 0.94);
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
   padding: 10px 12px;
 }
 
@@ -236,17 +286,21 @@ h1 {
 .link-open {
   min-height: var(--tap);
   border: 1px solid var(--line);
-  border-radius: 0;
-  background: rgba(22, 22, 24, 0.86);
+  background: rgba(4, 14, 24, 0.78);
   color: var(--ink);
   font: inherit;
   font-size: 0.92rem;
+  letter-spacing: 0.04em;
   cursor: pointer;
+  box-shadow: inset 0 0 14px rgba(124, 240, 255, 0.05);
 }
 
 .primary {
   border-color: var(--accent);
-  color: #efe8ff;
+  color: #e9feff;
+  box-shadow:
+    inset 0 0 16px rgba(124, 240, 255, 0.12),
+    0 0 16px rgba(124, 240, 255, 0.16);
 }
 
 .quiet,
@@ -319,7 +373,7 @@ h1 {
 }
 
 .note-item.is-focus {
-  background: rgba(168, 130, 255, 0.08);
+  background: rgba(124, 240, 255, 0.08);
 }
 
 .note-meta {
@@ -360,7 +414,6 @@ h1 {
 .region-btn {
   padding: 6px 2px;
   font-size: 0.78rem;
-  letter-spacing: 0.03em;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -373,18 +426,20 @@ h1 {
   height: 8px;
   border-radius: 50%;
   background: var(--accent);
+  box-shadow: 0 0 8px currentColor;
 }
 
-.region-btn[data-region="school"] .swatch { background: var(--school); }
-.region-btn[data-region="money"] .swatch { background: var(--money); }
-.region-btn[data-region="health"] .swatch { background: var(--health); }
-.region-btn[data-region="plans"] .swatch { background: var(--plans); }
+.region-btn[data-region="school"] .swatch { background: var(--school); color: var(--school); }
+.region-btn[data-region="money"] .swatch { background: var(--money); color: var(--money); }
+.region-btn[data-region="health"] .swatch { background: var(--health); color: var(--health); }
+.region-btn[data-region="plans"] .swatch { background: var(--plans); color: var(--plans); }
 
 .region-btn.is-active,
 .region-btn.is-lifted {
   border-color: var(--accent);
   color: var(--ink);
-  background: rgba(36, 32, 48, 0.94);
+  background: rgba(8, 28, 40, 0.92);
+  box-shadow: 0 0 16px rgba(124, 240, 255, 0.18);
 }
 
 .region-btn.is-active[data-region="school"] { border-color: var(--school); }
@@ -398,6 +453,12 @@ h1 {
   color: var(--muted);
   font-size: 0.64rem;
   letter-spacing: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan {
+    opacity: 0.2;
+  }
 }
 
 @media (max-height: 700px) {
@@ -490,9 +551,7 @@ h1 {
     grid-row: 2 / 5;
     max-height: 100%;
     min-height: 0;
-    border-top: 0;
     border-left: 1px solid var(--line);
-    padding: 0 0 0 16px;
   }
 
   .app.is-open .panel-actions {

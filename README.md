@@ -4,7 +4,7 @@ Progress of my school work for the next 2 years.
 
 ## Life Map
 
-`index.html` is a mobile-friendly graph of linked notes. Circles are notes. Lines are the links between them. School, Money, Health, Plans, habits, and saved notes form clusters around a goal you type on the page. Drag to move the graph, pinch or use the zoom buttons, and tap a note to open it. Type a note or log a habit on the page. A change in one region updates the linked regions, and a short line says what changed.
+`index.html` is a mobile-friendly neural life map. Luminous nodes are notes. Curved links carry energy between them. School, Money, Health, Plans, habits, and saved notes connect around a goal you type on the page. Drag to move the field, pinch or use the zoom buttons, and tap a node to open it. Type a note or log a habit on the page. A change in one region updates the linked regions, and a short line says what changed.
 
 The goal, notes, and habits stay in the browser on the device you are using. They are saved with local storage. Use Save JSON to download a copy, and Load JSON to read that file back into the app. The file stays on the device. The goal and notes are not uploaded, and they are not stored in this GitHub repository. Use the same browser and the same address each time if you want the browser copy to come back. Clearing site data for that address removes the browser copy. The JSON file is a separate backup.
 
