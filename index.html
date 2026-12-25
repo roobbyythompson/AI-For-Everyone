@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#070b14" />
     <meta
       name="description"
-      content="A tap-friendly life map: four glowing neural regions for School, Money, Health, and Plans."
+      content="A 3D life map for getting more done. Drag to rotate, change a habit or note in one region, and see the linked regions update."
     />
     <title>Life Map</title>
     <link
@@ -23,96 +23,35 @@
       <header class="top">
         <p class="eyebrow">Life Map</p>
         <h1>Neural Brain</h1>
-        <p class="hint" id="hint">Tap a glowing region to see what it is for.</p>
+        <p class="hint" id="hint">Drag to rotate. A change in one spot updates the others.</p>
+        <p class="saved" id="saved-count">0 notes saved on this device</p>
+        <p class="echo" id="echo" hidden></p>
       </header>
 
-      <main class="stage" aria-label="Neural life map">
-        <svg
+      <section class="habits" aria-label="Habits">
+        <p class="habits-label">A habit here lifts the linked regions</p>
+        <div class="habit-row">
+          <button type="button" class="habit-btn" data-habit="school" aria-pressed="false">
+            Study
+          </button>
+          <button type="button" class="habit-btn" data-habit="money" aria-pressed="false">
+            Check spend
+          </button>
+          <button type="button" class="habit-btn" data-habit="health" aria-pressed="false">
+            Rest
+          </button>
+          <button type="button" class="habit-btn" data-habit="plans" aria-pressed="false">
+            Next step
+          </button>
+        </div>
+      </section>
+
+      <main class="stage" aria-label="3D neural life map">
+        <canvas
           id="brain"
           class="brain"
-          viewBox="0 0 360 430"
-          role="img"
-          aria-labelledby="brain-title brain-desc"
-        >
-          <title id="brain-title">Life map neural brain</title>
-          <desc id="brain-desc">
-            Four glowing regions arranged like a brain: School, Money, Health, and
-            Plans. Tap a region to light it.
-          </desc>
-          <defs>
-            <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
-              <feGaussianBlur stdDeviation="3.2" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <radialGradient id="core-glow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#dbeafe" stop-opacity="0.55" />
-              <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.12" />
-              <stop offset="100%" stop-color="#070b14" stop-opacity="0" />
-            </radialGradient>
-          </defs>
-
-          <ellipse
-            class="aura"
-            cx="180"
-            cy="205"
-            rx="148"
-            ry="168"
-            fill="url(#core-glow)"
-          />
-
-          <path
-            class="silhouette"
-            d="M118 78
-               C88 86 68 118 64 152
-               C58 196 62 236 78 268
-               C92 296 108 318 128 332
-               C142 342 154 356 162 372
-               C168 384 174 390 180 392
-               C186 390 192 384 198 372
-               C206 356 218 342 232 332
-               C252 318 268 296 282 268
-               C298 236 302 196 296 152
-               C292 118 272 86 242 78
-               C222 70 200 74 180 86
-               C160 74 138 70 118 78 Z"
-          />
-          <path
-            class="fold"
-            d="M180 92 C176 140 178 196 180 248 C181 286 180 322 180 358"
-          />
-          <path
-            class="fold"
-            d="M112 128 C136 142 154 148 176 152"
-          />
-          <path
-            class="fold"
-            d="M248 128 C224 142 206 148 184 152"
-          />
-          <path
-            class="fold"
-            d="M96 196 C128 206 154 214 178 218"
-          />
-          <path
-            class="fold"
-            d="M264 196 C232 206 206 214 182 218"
-          />
-          <path
-            class="fold"
-            d="M108 262 C136 258 158 268 178 286"
-          />
-          <path
-            class="fold"
-            d="M252 262 C224 258 202 268 182 286"
-          />
-
-          <g id="edges" class="edges"></g>
-          <g id="nodes" class="nodes"></g>
-          <g id="signals" class="signals"></g>
-          <g id="hits" class="hits"></g>
-        </svg>
+          aria-label="3D brain. Drag to rotate. Tap School, Money, Health, or Plans."
+        ></canvas>
       </main>
 
       <section
@@ -127,11 +66,36 @@
           <h2 id="panel-title">Choose a region</h2>
         </div>
         <p class="panel-body" id="panel-body"></p>
+        <div class="links">
+          <p class="links-title">Connects to</p>
+          <ul class="link-list" id="link-list"></ul>
+        </div>
+
+        <div class="notes">
+          <form class="note-form" id="note-form">
+            <label class="note-label" for="note-input">Add a note</label>
+            <textarea
+              id="note-input"
+              name="note"
+              rows="2"
+              maxlength="800"
+              placeholder="Write something about this part of life"
+            ></textarea>
+          </form>
+          <p class="notes-privacy">
+            Notes stay in this browser on this device. They are not uploaded.
+          </p>
+          <ul class="note-list" id="note-list"></ul>
+        </div>
         <p class="panel-extra" id="panel-extra" hidden></p>
+      </section>
+
+      <div class="panel-actions" id="panel-actions" hidden>
+        <button type="submit" class="note-save" form="note-form">Save note</button>
         <button type="button" class="panel-close" id="panel-close">
           Close
         </button>
-      </section>
+      </div>
 
       <nav class="regions" aria-label="Life regions">
         <button type="button" class="region-btn" data-region="school">
