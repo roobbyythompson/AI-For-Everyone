@@ -153,10 +153,10 @@
       for (let i = 0; i < layer.count; i += 1) {
         const seed = layerIndex * 1000 + i + 1;
         meshNodes.push({
-          x: (meshRand(seed) - 0.5) * layer.spread,
-          y: (meshRand(seed + 17.3) - 0.5) * layer.spread * 0.78,
-          spanX: layer.spread,
-          spanY: layer.spread * 0.78,
+          x: (meshRand(seed) - 0.5) * layer.spread * 0.42,
+          y: (meshRand(seed + 17.3) - 0.5) * layer.spread * 0.42 * 0.78,
+          spanX: layer.spread * 0.42,
+          spanY: layer.spread * 0.42 * 0.78,
           z: layer.depth,
           r: 0.7 + meshRand(seed + 4.2) * (layer.depth > 0.6 ? 1.8 : 1.1),
           phase: meshRand(seed + 9.1) * Math.PI * 2,
@@ -176,7 +176,7 @@
           continue;
         }
         const dist = Math.hypot(origin.x - other.x, origin.y - other.y);
-        if (dist < 240) {
+        if (dist < 110) {
           nearest.push({ j: j, dist: dist });
         }
       }
@@ -219,13 +219,6 @@
     }
   }
 
-  function wrapAround(value, center, span) {
-    const size = Math.max(1, span);
-    let delta = value - center;
-    delta -= Math.round(delta / size) * size;
-    return center + delta;
-  }
-
   function wrapScreen(value, size, margin) {
     const span = size + margin * 2;
     let wrapped = (value + margin) % span;
@@ -235,53 +228,64 @@
     return wrapped - margin;
   }
 
-  function projectMesh(node, time, width, height) {
+  function projectWorld(x, y, width, height) {
+    return {
+      x: (x - camera.x) * camera.scale + width / 2 + viewShift.x,
+      y: (y - camera.y) * camera.scale + height / 2 + viewShift.y,
+    };
+  }
+
+  function projectMesh(node, time, width, height, tileX, tileY) {
     const driftX = reduceMotion ? 0 : Math.sin(time / 4200 + node.phase) * (3 + node.z * 7);
     const driftY = reduceMotion ? 0 : Math.cos(time / 5100 + node.phase) * (2 + node.z * 6);
-    const parallax = 0.22 + node.z * 0.78;
-    const scale = camera.scale * (0.52 + node.z * 0.48);
-    const camX = camera.x * parallax;
-    const camY = camera.y * parallax;
-    const worldX = wrapAround(node.x + driftX, camX, node.spanX);
-    const worldY = wrapAround(node.y + driftY, camY, node.spanY);
+    const point = projectWorld(
+      node.x + driftX + (tileX || 0) * node.spanX,
+      node.y + driftY + (tileY || 0) * node.spanY,
+      width,
+      height
+    );
+    point.r = node.r * (0.55 + node.z * 0.7) * Math.min(1.3, camera.scale);
+    point.a = 0.1 + node.z * 0.38;
+    return point;
+  }
+
+  function visibleTiles(spanX, spanY, width, height) {
+    const halfW = width / Math.max(0.2, camera.scale) / 2 + 80;
+    const halfH = height / Math.max(0.2, camera.scale) / 2 + 80;
     return {
-      x: (worldX - camX) * scale + width / 2 + viewShift.x,
-      y: (worldY - camY) * scale + height / 2 + viewShift.y,
-      r: node.r * (0.55 + node.z * 0.7) * Math.min(1.3, camera.scale),
-      a: 0.1 + node.z * 0.38,
+      minX: Math.floor((camera.x - halfW) / spanX) - 1,
+      maxX: Math.ceil((camera.x + halfW) / spanX) + 1,
+      minY: Math.floor((camera.y - halfH) / spanY) - 1,
+      maxY: Math.ceil((camera.y + halfH) / spanY) + 1,
     };
   }
 
   buildMesh();
 
   function drawScreenWeb(width, height, time) {
-    const cols = width < 420 ? 12 : width < 900 ? 18 : 24;
-    const rows = Math.max(10, Math.round((cols * height) / Math.max(width, 1)));
+    const cell = 62;
+    const halfW = width / Math.max(0.2, camera.scale) / 2 + cell;
+    const halfH = height / Math.max(0.2, camera.scale) / 2 + cell;
+    const minCol = Math.floor((camera.x - halfW) / cell);
+    const maxCol = Math.ceil((camera.x + halfW) / cell);
+    const minRow = Math.floor((camera.y - halfH) / cell);
+    const maxRow = Math.ceil((camera.y + halfH) / cell);
+    const cols = maxCol - minCol + 1;
     const points = [];
-    for (let row = 0; row < rows; row += 1) {
-      for (let col = 0; col < cols; col += 1) {
+    for (let row = minRow; row <= maxRow; row += 1) {
+      for (let col = minCol; col <= maxCol; col += 1) {
         const seed = row * 31 + col + 3;
         const depth = 0.25 + meshRand(seed) * 0.7;
         const drift = reduceMotion ? 0 : Math.sin(time / 3800 + seed) * (2 + depth * 3);
-        const panX = -camera.x * camera.scale;
-        const panY = -camera.y * camera.scale;
+        const world = projectWorld(
+          (col + 0.5) * cell + (meshRand(seed + 1.7) - 0.5) * cell * 0.55 + drift,
+          (row + 0.5) * cell + (meshRand(seed + 4.4) - 0.5) * cell * 0.55 - drift * 0.4,
+          width,
+          height
+        );
         points.push({
-          x: wrapScreen(
-            ((col + 0.5) / cols) * width +
-              (meshRand(seed + 1.7) - 0.5) * (width / cols) * 0.7 +
-              panX +
-              drift,
-            width,
-            28
-          ),
-          y: wrapScreen(
-            ((row + 0.5) / rows) * height +
-              (meshRand(seed + 4.4) - 0.5) * (height / rows) * 0.7 +
-              panY -
-              drift * 0.4,
-            height,
-            28
-          ),
+          x: world.x,
+          y: world.y,
           depth: depth,
           rgb: MESH_RGB[Math.floor(meshRand(seed + 8.2) * MESH_RGB.length)],
         });
@@ -301,9 +305,6 @@
           return;
         }
         if (linkIndex === 2 && (index + 1) % cols === 0) {
-          return;
-        }
-        if (Math.hypot(other.x - point.x, other.y - point.y) > Math.max(width, height) * 0.28) {
           return;
         }
         ctx.beginPath();
@@ -876,10 +877,7 @@
   function project(node) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    const point = {
-      x: (node.x - camera.x) * camera.scale + width / 2 + viewShift.x,
-      y: (node.y - camera.y) * camera.scale + height / 2 + viewShift.y,
-    };
+    const point = projectWorld(node.x, node.y, width, height);
     if (node.kind === "goal" && !reduceMotion) {
       const time = Date.now();
       point.x += Math.sin(time / 860) * 4.2;
@@ -968,8 +966,8 @@
     fieldCtx.fillRect(0, 0, width, height);
 
     const drift = reduceMotion ? 0 : time * 0.00002;
-    const starPanX = camera.x * camera.scale * 0.42;
-    const starPanY = camera.y * camera.scale * 0.42;
+    const starPanX = camera.x * camera.scale;
+    const starPanY = camera.y * camera.scale;
     stars.forEach(function (star, index) {
       const x = wrapScreen(
         (star.x + drift * star.s * (star.layer + 1) * 6) * width - starPanX,
@@ -1165,80 +1163,105 @@
     const cx = width * 0.5;
     const cy = height * 0.48;
     drawScreenWeb(width, height, time);
-    const projected = meshNodes.map(function (node) {
-      return projectMesh(node, time, width, height);
+    const projected = [];
+    const homeProjected = meshNodes.map(function (node) {
+      return projectMesh(node, time, width, height, 0, 0);
     });
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    meshLinks.forEach(function (link, index) {
-      const a = projected[link.a];
-      const b = projected[link.b];
-      if (Math.hypot(a.x - b.x, a.y - b.y) > Math.max(width, height) * 0.42) {
-        return;
-      }
-      const depth = (meshNodes[link.a].z + meshNodes[link.b].z) / 2;
-      const mx = (a.x + b.x) / 2 + link.bend * 0.15;
-      const my = (a.y + b.y) / 2 - link.bend * 0.08;
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.quadraticCurveTo(mx, my, b.x, b.y);
-      ctx.strokeStyle = "rgba(150, 230, 255, " + (0.1 + depth * 0.18) + ")";
-      ctx.lineWidth = depth > 0.6 ? 1.15 : 0.75;
-      ctx.stroke();
-      if (index % 5 === 0) {
-        ctx.strokeStyle = "rgba(" + meshNodes[link.a].rgb + ", " + (0.08 + depth * 0.12) + ")";
-        ctx.stroke();
+    const layerSpans = [];
+    meshNodes.forEach(function (node) {
+      const key = node.spanX + "x" + node.spanY;
+      if (layerSpans.indexOf(key) === -1) {
+        layerSpans.push(key);
       }
     });
-
-    projected.forEach(function (point, index) {
-      const node = meshNodes[index];
-      ctx.beginPath();
-      ctx.fillStyle = "rgba(" + node.rgb + ", " + Math.min(0.85, point.a + 0.18) + ")";
-      ctx.arc(point.x, point.y, Math.max(0.8, point.r), 0, Math.PI * 2);
-      ctx.fill();
-      if (node.z > 0.55) {
-        ctx.beginPath();
-        ctx.fillStyle = "rgba(" + node.rgb + ", 0.12)";
-        ctx.arc(point.x, point.y, point.r + 3.6, 0, Math.PI * 2);
-        ctx.fill();
+    layerSpans.forEach(function (key) {
+      const parts = key.split("x");
+      const spanX = Number(parts[0]);
+      const spanY = Number(parts[1]);
+      const tiles = visibleTiles(spanX, spanY, width, height);
+      for (let tileY = tiles.minY; tileY <= tiles.maxY; tileY += 1) {
+        for (let tileX = tiles.minX; tileX <= tiles.maxX; tileX += 1) {
+          const tilePoints = meshNodes.map(function (node) {
+            if (node.spanX !== spanX || node.spanY !== spanY) {
+              return null;
+            }
+            return projectMesh(node, time, width, height, tileX, tileY);
+          });
+          meshLinks.forEach(function (link, index) {
+            const a = tilePoints[link.a];
+            const b = tilePoints[link.b];
+            if (!a || !b) {
+              return;
+            }
+            const depth = (meshNodes[link.a].z + meshNodes[link.b].z) / 2;
+            const mx = (a.x + b.x) / 2 + link.bend * 0.15;
+            const my = (a.y + b.y) / 2 - link.bend * 0.08;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.quadraticCurveTo(mx, my, b.x, b.y);
+            ctx.strokeStyle = "rgba(150, 230, 255, " + (0.1 + depth * 0.18) + ")";
+            ctx.lineWidth = depth > 0.6 ? 1.15 : 0.75;
+            ctx.stroke();
+            if (index % 5 === 0) {
+              ctx.strokeStyle = "rgba(" + meshNodes[link.a].rgb + ", " + (0.08 + depth * 0.12) + ")";
+              ctx.stroke();
+            }
+          });
+          tilePoints.forEach(function (point, index) {
+            if (!point) {
+              return;
+            }
+            const node = meshNodes[index];
+            projected.push(point);
+            ctx.beginPath();
+            ctx.fillStyle = "rgba(" + node.rgb + ", " + Math.min(0.85, point.a + 0.18) + ")";
+            ctx.arc(point.x, point.y, Math.max(0.8, point.r), 0, Math.PI * 2);
+            ctx.fill();
+            if (node.z > 0.55) {
+              ctx.beginPath();
+              ctx.fillStyle = "rgba(" + node.rgb + ", 0.12)";
+              ctx.arc(point.x, point.y, point.r + 3.6, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
+          if (!reduceMotion && tileX === 0 && tileY === 0) {
+            meshPulses.forEach(function (pulse) {
+              const link = meshLinks[pulse.link];
+              if (!link) {
+                return;
+              }
+              const a = tilePoints[link.a];
+              const b = tilePoints[link.b];
+              if (!a || !b) {
+                return;
+              }
+              const t = (time * pulse.speed + pulse.offset) % 1;
+              const mx = (a.x + b.x) / 2 + link.bend * 0.15;
+              const my = (a.y + b.y) / 2 - link.bend * 0.08;
+              const bead = pointOnCurve(a, { x: mx, y: my }, b, t);
+              ctx.beginPath();
+              ctx.fillStyle = "rgba(220, 250, 255, 0.78)";
+              ctx.arc(bead.x, bead.y, 1.45, 0, Math.PI * 2);
+              ctx.fill();
+            });
+          }
+        }
       }
     });
-
-    if (!reduceMotion) {
-      meshPulses.forEach(function (pulse) {
-        const link = meshLinks[pulse.link];
-        if (!link) {
-          return;
-        }
-        const a = projected[link.a];
-        const b = projected[link.b];
-        if (Math.hypot(a.x - b.x, a.y - b.y) > Math.max(width, height) * 0.42) {
-          return;
-        }
-        const t = (time * pulse.speed + pulse.offset) % 1;
-        const mx = (a.x + b.x) / 2 + link.bend * 0.15;
-        const my = (a.y + b.y) / 2 - link.bend * 0.08;
-        const bead = pointOnCurve(a, { x: mx, y: my }, b, t);
-        ctx.beginPath();
-        ctx.fillStyle = "rgba(220, 250, 255, 0.78)";
-        ctx.arc(bead.x, bead.y, 1.45, 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
 
     motes.forEach(function (mote, index) {
       const drift = reduceMotion ? 0 : time * 0.00003 * mote.s;
-      const parallax = 0.35 + mote.z * 0.45;
       const x = wrapScreen(
-        (mote.x + drift) * width - camera.x * camera.scale * parallax,
+        (mote.x + drift) * width - camera.x * camera.scale,
         width,
         12
       );
       const y = wrapScreen(
         (mote.y + Math.sin(time / 2800 + mote.phase) * 0.02) * height -
-          camera.y * camera.scale * parallax,
+          camera.y * camera.scale,
         height,
         12
       );
@@ -1270,8 +1293,8 @@
         }
         const anchor = project(node);
         let linked = 0;
-        for (let i = 0; i < projected.length && linked < 12; i += 1) {
-          const point = projected[i];
+        for (let i = 0; i < homeProjected.length && linked < 12; i += 1) {
+          const point = homeProjected[i];
           const dist = Math.hypot(point.x - anchor.x, point.y - anchor.y);
           if (dist > 24 && dist < 170) {
             ctx.beginPath();
@@ -1451,9 +1474,6 @@
 
   function tick() {
     const time = Date.now();
-    if (!reduceMotion) {
-      stepForces(0.85);
-    }
     drawField(time);
     draw();
     requestAnimationFrame(tick);
@@ -1917,7 +1937,13 @@
   zoomOut.addEventListener("click", function () {
     zoomBy(0.86);
   });
-  fitGraph.addEventListener("click", fitView);
+  fitGraph.addEventListener("click", function () {
+    layout = {};
+    localStorage.removeItem(LAYOUT_KEY);
+    nodeById = {};
+    graphNodes = [];
+    rebuildGraph(true);
+  });
 
   loadJson.addEventListener("change", function () {
     const file = loadJson.files && loadJson.files[0];
