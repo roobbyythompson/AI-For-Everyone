@@ -20,102 +20,104 @@
   </head>
   <body>
     <canvas id="field" class="field" aria-hidden="true"></canvas>
+    <canvas
+      id="network"
+      class="network"
+      aria-label="Neural network. Tap a region, habit, saved note, or the goal."
+    ></canvas>
     <div class="scan" aria-hidden="true"></div>
-    <div class="app">
-      <header class="top holo">
+
+    <header class="top holo">
+      <div class="brand">
         <p class="eyebrow">Neural array · 3100</p>
         <h1>Life Map</h1>
-        <p class="hint" id="hint">Drag the field. Tap a node to open it.</p>
-        <form class="goal-form" id="goal-form">
-          <label class="field-label" for="goal-input">Ultimate goal</label>
-          <div class="goal-row">
-            <input
-              id="goal-input"
-              name="goal"
-              type="text"
-              maxlength="80"
-              autocomplete="off"
-              placeholder="Your goal"
-            />
-            <button type="submit" class="primary">Save goal</button>
-          </div>
-        </form>
-        <p class="echo" id="echo" hidden></p>
-      </header>
-
-      <main class="stage holo" aria-label="Neural life map">
-        <canvas
-          id="network"
-          class="network"
-          aria-label="Neural network. Tap a region, habit, saved note, or the goal."
-        ></canvas>
-      </main>
-      <div class="graph-controls" aria-label="Graph view">
-        <button type="button" class="quiet" id="zoom-out" aria-label="Zoom out">−</button>
-        <button type="button" class="quiet" id="zoom-in" aria-label="Zoom in">+</button>
-        <button type="button" class="quiet" id="fit-graph">Fit</button>
       </div>
+      <p class="hint" id="hint">Drag the field. Tap a node to open it.</p>
+      <form class="goal-form" id="goal-form">
+        <label class="field-label" for="goal-input">Ultimate goal</label>
+        <div class="goal-row">
+          <input
+            id="goal-input"
+            name="goal"
+            type="text"
+            maxlength="80"
+            autocomplete="off"
+            placeholder="Your goal"
+          />
+          <button type="submit" class="primary">Save goal</button>
+        </div>
+      </form>
+      <p class="echo" id="echo" hidden></p>
+    </header>
 
-      <section
-        class="panel holo"
-        id="panel"
-        hidden
-        aria-live="polite"
-        aria-labelledby="panel-title"
-      >
-        <div class="panel-head">
+    <div class="graph-controls" aria-label="Graph view">
+      <button type="button" class="quiet" id="zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" class="quiet" id="zoom-in" aria-label="Zoom in">+</button>
+      <button type="button" class="quiet" id="fit-graph">Fit</button>
+    </div>
+
+    <section
+      class="panel holo"
+      id="panel"
+      hidden
+      aria-live="polite"
+      aria-labelledby="panel-title"
+    >
+      <div class="panel-head">
+        <div>
           <p class="panel-kicker" id="panel-kicker">Node</p>
           <h2 id="panel-title">Choose a node</h2>
         </div>
-
-        <form class="note-form" id="note-form">
-          <label class="field-label" for="note-input">Note</label>
-          <textarea
-            id="note-input"
-            name="note"
-            rows="2"
-            maxlength="800"
-            placeholder="Type a note for this region"
-          ></textarea>
-          <button type="submit" class="primary" id="note-save">Save note</button>
-          <button type="button" class="quiet" id="note-cancel" hidden>
-            Cancel edit
-          </button>
-        </form>
-
-        <form class="habit-form" id="habit-form">
-          <label class="field-label" for="habit-name">Habit</label>
-          <input
-            id="habit-name"
-            name="habit"
-            type="text"
-            maxlength="40"
-            autocomplete="off"
-            placeholder="Name this habit"
-          />
-          <div class="habit-actions">
-            <button type="submit" class="quiet">Save habit</button>
-            <button type="button" class="primary" id="habit-log">Log habit</button>
-          </div>
-          <p class="habit-state" id="habit-state">Not logged</p>
-        </form>
-
-        <div class="links">
-          <p class="links-title">Links</p>
-          <ul class="link-list" id="link-list"></ul>
+        <div class="panel-actions" id="panel-actions" hidden>
+          <button type="button" class="quiet" id="panel-close">Close</button>
         </div>
-
-        <ul class="note-list" id="note-list"></ul>
-        <p class="panel-extra" id="panel-extra" hidden></p>
-        <p class="privacy">
-          Notes and habits stay in this browser. They are not uploaded.
-        </p>
-      </section>
-
-      <div class="panel-actions" id="panel-actions" hidden>
-        <button type="button" class="quiet" id="panel-close">Close</button>
       </div>
 
+      <form class="note-form" id="note-form">
+        <label class="field-label" for="note-input">Note</label>
+        <textarea
+          id="note-input"
+          name="note"
+          rows="2"
+          maxlength="800"
+          placeholder="Type a note for this region"
+        ></textarea>
+        <button type="submit" class="primary" id="note-save">Save note</button>
+        <button type="button" class="quiet" id="note-cancel" hidden>
+          Cancel edit
+        </button>
+      </form>
+
+      <form class="habit-form" id="habit-form">
+        <label class="field-label" for="habit-name">Habit</label>
+        <input
+          id="habit-name"
+          name="habit"
+          type="text"
+          maxlength="40"
+          autocomplete="off"
+          placeholder="Name this habit"
+        />
+        <div class="habit-actions">
+          <button type="submit" class="quiet">Save habit</button>
+          <button type="button" class="primary" id="habit-log">Log habit</button>
+        </div>
+        <p class="habit-state" id="habit-state">Not logged</p>
+      </form>
+
+      <div class="links">
+        <p class="links-title">Links</p>
+        <ul class="link-list" id="link-list"></ul>
+      </div>
+
+      <ul class="note-list" id="note-list"></ul>
+      <p class="panel-extra" id="panel-extra" hidden></p>
+      <p class="privacy">
+        Notes and habits stay in this browser. They are not uploaded.
+      </p>
+    </section>
+
+    <div class="dock">
       <div class="tools">
         <button type="button" class="quiet" id="save-json">Save JSON</button>
         <label class="quiet file-label" for="load-json">Load JSON</label>
@@ -126,7 +128,6 @@
         />
       </div>
       <p class="tool-status" id="tool-status" hidden></p>
-
       <nav class="regions" aria-label="Life regions">
         <button type="button" class="region-btn" data-region="school">
           <span class="swatch"></span>

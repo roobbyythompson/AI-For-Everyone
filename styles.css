@@ -5,7 +5,7 @@
   --line: rgba(124, 240, 255, 0.28);
   --accent: #7cf0ff;
   --plasma: #b48cff;
-  --panel: rgba(6, 16, 28, 0.72);
+  --panel: rgba(4, 12, 22, 0.78);
   --school: #8fd4ff;
   --money: #ffd27a;
   --health: #ff8fb3;
@@ -25,6 +25,7 @@ html,
 body {
   margin: 0;
   height: 100%;
+  overflow: hidden;
   background: var(--bg);
   color: var(--ink);
   font-family: "Segoe UI", system-ui, sans-serif;
@@ -35,55 +36,53 @@ body {
 }
 
 .field,
+.network,
 .scan {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
-  pointer-events: none;
 }
 
 .field {
   z-index: 0;
+  pointer-events: none;
+}
+
+.network {
+  z-index: 1;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.network.is-dragging {
+  cursor: grabbing;
 }
 
 .scan {
   z-index: 2;
+  pointer-events: none;
   background:
     repeating-linear-gradient(
       to bottom,
-      rgba(124, 240, 255, 0.035) 0 1px,
+      rgba(124, 240, 255, 0.03) 0 1px,
       transparent 1px 4px
     );
   mix-blend-mode: screen;
-  opacity: 0.45;
-}
-
-.app {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 560px);
-  margin: 0 auto;
-  height: 100dvh;
-  padding:
-    calc(10px + var(--safe-top))
-    14px
-    calc(10px + var(--safe-bottom));
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow: hidden;
+  opacity: 0.32;
 }
 
 .holo {
   position: relative;
   border: 1px solid var(--line);
   background:
-    linear-gradient(180deg, rgba(124, 240, 255, 0.08), transparent 28%),
+    linear-gradient(180deg, rgba(124, 240, 255, 0.1), transparent 32%),
     var(--panel);
   box-shadow:
     inset 0 0 24px rgba(124, 240, 255, 0.08),
-    0 0 28px rgba(40, 120, 180, 0.12);
+    0 0 28px rgba(40, 120, 180, 0.16);
+  backdrop-filter: blur(10px);
 }
 
 .holo::before,
@@ -111,20 +110,32 @@ body {
 }
 
 .top {
-  padding: 10px 12px 12px;
+  position: fixed;
+  z-index: 4;
+  top: calc(8px + var(--safe-top));
+  left: 10px;
+  right: 10px;
+  padding: 8px 10px 10px;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .eyebrow {
   margin: 0;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  font-size: 0.64rem;
+  font-size: 0.58rem;
   color: var(--accent);
 }
 
 h1 {
-  margin: 2px 0 0;
-  font-size: 1.4rem;
+  margin: 0;
+  font-size: 1.05rem;
   font-weight: 560;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -132,9 +143,9 @@ h1 {
 }
 
 .goal-form {
-  margin-top: 8px;
+  margin-top: 6px;
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 
 .goal-row {
@@ -171,42 +182,28 @@ h1 {
 .privacy,
 .tool-status,
 .habit-state {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: var(--muted);
-  font-size: 0.84rem;
-  line-height: 1.4;
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 
 .echo {
   color: var(--ink);
-  padding: 8px 10px;
+  padding: 6px 8px;
   border: 1px solid var(--line);
-  background: rgba(4, 18, 28, 0.8);
-}
-
-.stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  background: rgba(2, 6, 14, 0.35);
-}
-
-.network {
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-  cursor: grab;
-}
-
-.network.is-dragging {
-  cursor: grabbing;
+  background: rgba(4, 18, 28, 0.72);
+  max-height: 3.2em;
+  overflow: auto;
 }
 
 .graph-controls {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  position: fixed;
+  z-index: 4;
+  left: 10px;
+  bottom: calc(148px + var(--safe-bottom));
+  display: flex;
+  flex-direction: row;
   gap: 6px;
 }
 
@@ -217,22 +214,40 @@ h1 {
 }
 
 .panel {
-  flex: 0 1 auto;
-  min-height: 0;
-  max-height: 46dvh;
+  position: fixed;
+  z-index: 6;
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + var(--safe-bottom));
+  max-height: min(62dvh, 560px);
   overflow: auto;
   padding: 12px 12px 10px;
 }
 
-.app.is-open .stage {
-  flex: 0 1 34dvh;
-  min-height: 176px;
+.panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 8px;
+  background: linear-gradient(180deg, rgba(4, 12, 22, 0.98), rgba(4, 12, 22, 0.92));
 }
 
-.app.is-open .panel {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: none;
+.panel-head .panel-actions {
+  flex: 0 0 auto;
+}
+
+.panel-head .quiet {
+  min-width: 72px;
+}
+
+body.is-open .dock,
+body.is-open .graph-controls {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .panel-kicker,
@@ -286,7 +301,7 @@ h1 {
 .link-open {
   min-height: var(--tap);
   border: 1px solid var(--line);
-  background: rgba(4, 14, 24, 0.78);
+  background: rgba(4, 14, 24, 0.72);
   color: var(--ink);
   font: inherit;
   font-size: 0.92rem;
@@ -321,9 +336,18 @@ h1 {
   overflow: hidden;
 }
 
+.dock {
+  position: fixed;
+  z-index: 4;
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + var(--safe-bottom));
+  display: grid;
+  gap: 6px;
+}
+
 .panel-actions,
 .tools {
-  flex: 0 0 auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
@@ -334,7 +358,9 @@ h1 {
 }
 
 .panel-actions[hidden],
-.panel[hidden] {
+.panel[hidden],
+.tool-status[hidden],
+.echo[hidden] {
   display: none;
 }
 
@@ -438,7 +464,7 @@ h1 {
 .region-btn.is-lifted {
   border-color: var(--accent);
   color: var(--ink);
-  background: rgba(8, 28, 40, 0.92);
+  background: rgba(8, 28, 40, 0.88);
   box-shadow: 0 0 16px rgba(124, 240, 255, 0.18);
 }
 
@@ -457,51 +483,25 @@ h1 {
 
 @media (prefers-reduced-motion: reduce) {
   .scan {
-    opacity: 0.2;
+    opacity: 0.16;
   }
 }
 
 @media (max-height: 700px) {
-  .app {
-    gap: 6px;
-    padding-left: 12px;
-    padding-right: 12px;
+  .hint {
+    display: none;
   }
 
   .graph-controls {
-    display: none;
-  }
-
-  .echo {
-    max-height: 3.4em;
-    overflow: auto;
-  }
-
-  h1 {
-    font-size: 1.15rem;
-  }
-
-  .app.is-open .hint,
-  .app.is-open .eyebrow,
-  .app.is-open .goal-form,
-  .app.is-open .echo,
-  .app.is-open .graph-controls,
-  .app.is-open .tools {
-    display: none;
-  }
-
-  .app.is-open .stage {
-    flex-basis: 28dvh;
-    min-height: 148px;
+    bottom: calc(124px + var(--safe-bottom));
   }
 
   .panel {
-    max-height: 42dvh;
+    max-height: min(68dvh, 520px);
   }
 
-  .app.is-open .tools,
-  .app.is-open .regions {
-    display: none;
+  h1 {
+    font-size: 0.95rem;
   }
 
   .primary,
@@ -516,66 +516,64 @@ h1 {
   }
 }
 
-@media (max-width: 719px) {
-  .app.is-open .graph-controls {
-    display: none;
-  }
-}
-
 @media (min-width: 720px) {
-  .app {
-    width: min(100%, 1080px);
-    padding-left: 24px;
-    padding-right: 24px;
+  .top {
+    top: 16px;
+    left: 16px;
+    right: auto;
+    width: min(420px, calc(100vw - 120px));
+    padding: 12px 14px 12px;
   }
 
-  .app.is-open {
-    display: grid;
-    grid-template-columns: 1.25fr 0.75fr;
-    grid-template-rows: auto 1fr auto auto auto auto auto;
-    column-gap: 20px;
+  h1 {
+    font-size: 1.28rem;
   }
 
-  .app.is-open .top {
+  .graph-controls {
+    top: 16px;
+    right: 16px;
+    left: auto;
+    bottom: auto;
+    flex-direction: column;
+  }
+
+  .dock {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    grid-template-columns: minmax(220px, 320px) 1fr;
+    align-items: end;
+  }
+
+  .tools {
+    grid-column: 1;
+  }
+
+  .tool-status {
     grid-column: 1 / -1;
   }
 
-  .app.is-open .stage {
-    grid-column: 1;
-    grid-row: 2;
-    min-height: 0;
-  }
-
-  .app.is-open .panel {
+  .regions {
     grid-column: 2;
-    grid-row: 2 / 5;
-    max-height: 100%;
-    min-height: 0;
-    border-left: 1px solid var(--line);
   }
 
-  .app.is-open .panel-actions {
-    grid-column: 2;
-    grid-row: 5;
+  body.is-open .dock {
+    visibility: visible;
+    pointer-events: auto;
   }
 
-  .app.is-open .graph-controls {
-    grid-column: 1;
-    grid-row: 3;
+  .panel {
+    left: auto;
+    right: 16px;
+    top: 88px;
+    bottom: 88px;
+    width: min(380px, 36vw);
+    max-height: none;
   }
 
-  .app.is-open .tools {
-    grid-column: 1;
-    grid-row: 4;
-  }
-
-  .app.is-open .regions {
-    grid-column: 1 / -1;
-    grid-row: 6;
-  }
-
-  .app.is-open .tool-status {
-    grid-column: 1 / -1;
-    grid-row: 7;
+  body.is-open .graph-controls {
+    visibility: visible;
+    pointer-events: auto;
+    right: calc(min(380px, 36vw) + 28px);
   }
 }

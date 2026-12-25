@@ -30,7 +30,7 @@
       extra: "",
       color: "#8fd4ff",
       rgb: "143, 212, 255",
-      seed: { x: -168, y: -118 },
+      seed: { x: -210, y: -148 },
     },
     money: {
       name: "Money",
@@ -38,7 +38,7 @@
       extra: "",
       color: "#ffd27a",
       rgb: "255, 210, 122",
-      seed: { x: 168, y: -118 },
+      seed: { x: 210, y: -148 },
     },
     health: {
       name: "Health",
@@ -46,7 +46,7 @@
       extra: "",
       color: "#ff8fb3",
       rgb: "255, 143, 179",
-      seed: { x: -168, y: 86 },
+      seed: { x: -210, y: 118 },
     },
     plans: {
       name: "Plans",
@@ -54,7 +54,7 @@
       extra: "",
       color: "#7dffd2",
       rgb: "125, 255, 210",
-      seed: { x: 168, y: 86 },
+      seed: { x: 210, y: 118 },
     },
   };
 
@@ -62,7 +62,7 @@
   const ctx = canvas.getContext("2d");
   const field = document.getElementById("field");
   const fieldCtx = field.getContext("2d");
-  const app = document.querySelector(".app");
+  const app = document.body;
   const panel = document.getElementById("panel");
   const panelTitle = document.getElementById("panel-title");
   const panelKicker = document.getElementById("panel-kicker");
@@ -111,16 +111,184 @@
   let pinchStart = null;
 
   const stars = [];
-  for (let i = 0; i < 140; i += 1) {
+  for (let i = 0; i < 220; i += 1) {
     const layer = i % 3;
     stars.push({
       x: Math.random(),
       y: Math.random(),
-      r: layer === 0 ? 0.5 : layer === 1 ? 0.9 : 1.4,
+      r: layer === 0 ? 0.45 : layer === 1 ? 0.85 : 1.35,
       s: 0.012 + layer * 0.018,
-      a: 0.25 + layer * 0.22,
+      a: 0.22 + layer * 0.2,
       layer: layer,
     });
+  }
+
+  const MESH_RGB = ["143, 212, 255", "255, 210, 122", "255, 143, 179", "125, 255, 210", "180, 160, 255"];
+  const meshNodes = [];
+  const meshLinks = [];
+  const meshPulses = [];
+  const motes = [];
+  const goalStreams = [];
+  let viewShift = { x: 0, y: 0 };
+
+  function meshRand(seed) {
+    const value = Math.sin(seed * 127.1) * 43758.5453;
+    return value - Math.floor(value);
+  }
+
+  function buildMesh() {
+    meshNodes.length = 0;
+    meshLinks.length = 0;
+    meshPulses.length = 0;
+    const layers = [
+      { count: 280, depth: 0.14, spread: 2400 },
+      { count: 220, depth: 0.42, spread: 1800 },
+      { count: 180, depth: 0.78, spread: 1400 },
+      { count: 90, depth: 1.05, spread: 980 },
+    ];
+    layers.forEach(function (layer, layerIndex) {
+      for (let i = 0; i < layer.count; i += 1) {
+        const seed = layerIndex * 1000 + i + 1;
+        meshNodes.push({
+          x: (meshRand(seed) - 0.5) * layer.spread,
+          y: (meshRand(seed + 17.3) - 0.5) * layer.spread * 0.78,
+          z: layer.depth,
+          r: 0.7 + meshRand(seed + 4.2) * (layer.depth > 0.6 ? 1.8 : 1.1),
+          phase: meshRand(seed + 9.1) * Math.PI * 2,
+          rgb: MESH_RGB[Math.floor(meshRand(seed + 2.4) * MESH_RGB.length)],
+        });
+      }
+    });
+    for (let i = 0; i < meshNodes.length; i += 1) {
+      const origin = meshNodes[i];
+      const nearest = [];
+      for (let j = 0; j < meshNodes.length; j += 1) {
+        if (i === j) {
+          continue;
+        }
+        const other = meshNodes[j];
+        if (Math.abs(origin.z - other.z) > 0.2) {
+          continue;
+        }
+        const dist = Math.hypot(origin.x - other.x, origin.y - other.y);
+        if (dist < 240) {
+          nearest.push({ j: j, dist: dist });
+        }
+      }
+      nearest.sort(function (a, b) {
+        return a.dist - b.dist;
+      });
+      nearest.slice(0, 5).forEach(function (item) {
+        if (i < item.j) {
+          meshLinks.push({ a: i, b: item.j, bend: (meshRand(i * 13 + item.j) - 0.5) * 56 });
+        }
+      });
+    }
+    motes.length = 0;
+    for (let i = 0; i < 160; i += 1) {
+      motes.push({
+        x: meshRand(i + 3.1),
+        y: meshRand(i + 8.7),
+        z: 0.2 + meshRand(i + 12.4) * 0.8,
+        s: 0.08 + meshRand(i + 19.2) * 0.22,
+        phase: meshRand(i + 27.5) * Math.PI * 2,
+        rgb: MESH_RGB[i % MESH_RGB.length],
+      });
+    }
+    goalStreams.length = 0;
+    for (let i = 0; i < 28; i += 1) {
+      goalStreams.push({
+        angle: (i / 28) * Math.PI * 2,
+        radius: 90 + meshRand(i + 60) * 220,
+        speed: 0.00022 + meshRand(i + 90) * 0.00035,
+        offset: meshRand(i + 140),
+        rgb: MESH_RGB[i % MESH_RGB.length],
+      });
+    }
+    for (let i = 0; i < Math.min(140, meshLinks.length); i += 1) {
+      meshPulses.push({
+        link: Math.floor(meshRand(i + 40) * meshLinks.length),
+        speed: 0.00018 + meshRand(i + 80) * 0.00028,
+        offset: meshRand(i + 120),
+      });
+    }
+  }
+
+  function projectMesh(node, time, width, height) {
+    const driftX = reduceMotion ? 0 : Math.sin(time / 4200 + node.phase) * (3 + node.z * 7);
+    const driftY = reduceMotion ? 0 : Math.cos(time / 5100 + node.phase) * (2 + node.z * 6);
+    const parallax = 0.22 + node.z * 0.78;
+    const scale = camera.scale * (0.52 + node.z * 0.48);
+    return {
+      x: (node.x + driftX - camera.x * parallax) * scale + width / 2,
+      y: (node.y + driftY - camera.y * parallax) * scale + height / 2,
+      r: node.r * (0.55 + node.z * 0.7) * Math.min(1.3, camera.scale),
+      a: 0.1 + node.z * 0.38,
+    };
+  }
+
+  buildMesh();
+
+  function drawScreenWeb(width, height, time) {
+    const cols = width < 420 ? 12 : width < 900 ? 18 : 24;
+    const rows = Math.max(10, Math.round((cols * height) / Math.max(width, 1)));
+    const points = [];
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const seed = row * 31 + col + 3;
+        const depth = 0.25 + meshRand(seed) * 0.7;
+        const parallax = (0.15 + depth * 0.35) * 0.08;
+        const drift = reduceMotion ? 0 : Math.sin(time / 3800 + seed) * (2 + depth * 3);
+        points.push({
+          x:
+            ((col + 0.5) / cols) * width +
+            (meshRand(seed + 1.7) - 0.5) * (width / cols) * 0.7 +
+            camera.x * parallax +
+            drift,
+          y:
+            ((row + 0.5) / rows) * height +
+            (meshRand(seed + 4.4) - 0.5) * (height / rows) * 0.7 +
+            camera.y * parallax * 0.6 -
+            drift * 0.4,
+          depth: depth,
+          rgb: MESH_RGB[Math.floor(meshRand(seed + 8.2) * MESH_RGB.length)],
+        });
+      }
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    points.forEach(function (point, index) {
+      const right = points[index + 1];
+      const down = points[index + cols];
+      const diag = points[index + cols + 1];
+      [right, down, diag].forEach(function (other, linkIndex) {
+        if (!other) {
+          return;
+        }
+        if (linkIndex === 0 && (index + 1) % cols === 0) {
+          return;
+        }
+        if (linkIndex === 2 && (index + 1) % cols === 0) {
+          return;
+        }
+        ctx.beginPath();
+        ctx.moveTo(point.x, point.y);
+        ctx.quadraticCurveTo(
+          (point.x + other.x) / 2 + (linkIndex - 1) * 8,
+          (point.y + other.y) / 2,
+          other.x,
+          other.y
+        );
+        ctx.strokeStyle = "rgba(150, 230, 255, " + (0.09 + point.depth * 0.12) + ")";
+        ctx.lineWidth = 0.75;
+        ctx.stroke();
+      });
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(" + point.rgb + ", " + (0.28 + point.depth * 0.35) + ")";
+      ctx.arc(point.x, point.y, 0.8 + point.depth * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
   }
 
   function emptyNotes() {
@@ -428,7 +596,7 @@
         a: id,
         b: "goal",
         kind: "goal",
-        rest: 150,
+        rest: 176,
       });
       addNode({
         id: "habit:" + id,
@@ -436,7 +604,7 @@
         regionId: id,
         noteId: null,
         label: habits[id].name,
-        x: region.seed.x + (region.seed.x < 0 ? -54 : 54),
+        x: region.seed.x + (region.seed.x < 0 ? -70 : 70),
         y: region.seed.y + 8,
         vx: 0,
         vy: 0,
@@ -482,7 +650,7 @@
         a: link.a,
         b: link.b,
         kind: "region",
-        rest: 188,
+        rest: 220,
       });
     });
 
@@ -558,56 +726,85 @@
     });
   }
 
+  function hudInsets() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const topEl = document.querySelector(".top");
+    const dockEl = document.querySelector(".dock");
+    const top = topEl ? topEl.getBoundingClientRect().bottom + 10 : 12;
+    const dockTop = dockEl ? dockEl.getBoundingClientRect().top : height;
+    const bottom = Math.max(12, height - dockTop + 10);
+    let right = 12;
+    if (app.classList.contains("is-open") && width >= 720) {
+      const panelBox = panel.getBoundingClientRect();
+      right = Math.max(12, width - panelBox.left + 12);
+    }
+    return { top: top, bottom: bottom, left: 12, right: right };
+  }
+
   function resize() {
-    const stage = canvas.parentElement;
-    const rect = stage.getBoundingClientRect();
+    const width = window.innerWidth;
+    const height = window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.style.width = rect.width + "px";
-    canvas.style.height = rect.height + "px";
-    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+    canvas.width = Math.max(1, Math.floor(width * dpr));
+    canvas.height = Math.max(1, Math.floor(height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    fitView();
   }
 
   function fitView() {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+    const width = canvas.clientWidth || window.innerWidth;
+    const height = canvas.clientHeight || window.innerHeight;
     if (width < 8 || height < 8 || graphNodes.length === 0) {
       return;
     }
+    const inset = hudInsets();
+    const usableW = Math.max(80, width - inset.left - inset.right);
+    const usableH = Math.max(80, height - inset.top - inset.bottom);
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
     graphNodes.forEach(function (node) {
-      minX = Math.min(minX, node.x - 28);
-      minY = Math.min(minY, node.y - 28);
-      maxX = Math.max(maxX, node.x + 28);
-      maxY = Math.max(maxY, node.y + 44);
+      minX = Math.min(minX, node.x - 36);
+      minY = Math.min(minY, node.y - 36);
+      maxX = Math.max(maxX, node.x + 36);
+      maxY = Math.max(maxY, node.y + 48);
     });
     const spanX = Math.max(40, maxX - minX);
     const spanY = Math.max(40, maxY - minY);
     camera.x = (minX + maxX) / 2;
     camera.y = (minY + maxY) / 2;
-    camera.scale = Math.min(width / spanX, height / spanY) * 0.9;
-    camera.scale = Math.max(0.42, Math.min(2.05, camera.scale));
+    const fill = width >= 720 ? 0.84 : 0.72;
+    camera.scale = Math.min(usableW / spanX, usableH / spanY) * fill;
+    camera.scale = Math.max(0.42, Math.min(width >= 720 ? 1.55 : 1.2, camera.scale));
+    const usableMidX = inset.left + usableW / 2;
+    const usableMidY = inset.top + usableH / 2;
+    viewShift.x = usableMidX - width / 2;
+    viewShift.y = usableMidY - height / 2;
     fitted = true;
   }
 
   function project(node) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    return {
-      x: (node.x - camera.x) * camera.scale + width / 2,
-      y: (node.y - camera.y) * camera.scale + height / 2,
+    const point = {
+      x: (node.x - camera.x) * camera.scale + width / 2 + viewShift.x,
+      y: (node.y - camera.y) * camera.scale + height / 2 + viewShift.y,
     };
+    if (node.kind === "goal" && !reduceMotion) {
+      const time = Date.now();
+      point.x += Math.sin(time / 860) * 4.2;
+      point.y += Math.cos(time / 1040) * 3.6;
+    }
+    return point;
   }
 
   function screenToWorld(x, y) {
     return {
-      x: (x - canvas.clientWidth / 2) / camera.scale + camera.x,
-      y: (y - canvas.clientHeight / 2) / camera.scale + camera.y,
+      x: (x - canvas.clientWidth / 2 - viewShift.x) / camera.scale + camera.x,
+      y: (y - canvas.clientHeight / 2 - viewShift.y) / camera.scale + camera.y,
     };
   }
 
@@ -811,45 +1008,179 @@
       ctx.arc(point.x, point.y, radius + 11, -spin, -spin + 0.45);
       ctx.stroke();
     }
-    if (node.kind === "goal" && !reduceMotion) {
-      const breath = 6 + Math.sin(time / 480) * 3;
+    if (node.kind === "goal") {
+      drawLivingGoal(point, radius, time);
+    }
+  }
+
+  function drawLivingGoal(point, radius, time) {
+    const alive = goal ? 1 : 0.72;
+    const pulse = reduceMotion ? 0.55 : (Math.sin(time / 420) + 1) / 2;
+    const breath = radius + 14 + pulse * 10;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const coreGlow = ctx.createRadialGradient(point.x, point.y, radius * 0.2, point.x, point.y, breath + 28);
+    coreGlow.addColorStop(0, "rgba(244, 254, 255, " + (0.42 + pulse * 0.28) * alive + ")");
+    coreGlow.addColorStop(0.4, "rgba(124, 240, 255, " + (0.18 + pulse * 0.12) * alive + ")");
+    coreGlow.addColorStop(1, "rgba(124, 240, 255, 0)");
+    ctx.fillStyle = coreGlow;
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, breath + 28, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let ring = 0; ring < 3; ring += 1) {
+      const wave = reduceMotion ? 0 : ((time / (900 + ring * 280)) % 1);
+      const ringR = radius + 10 + ring * 8 + wave * 22;
       ctx.beginPath();
-      ctx.strokeStyle = "rgba(124, 240, 255, 0.35)";
-      ctx.lineWidth = 1.2;
-      ctx.arc(point.x, point.y, radius + breath + 10, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(124, 240, 255, " + (0.42 - wave * 0.32) * alive + ")";
+      ctx.lineWidth = 1.3;
+      ctx.arc(point.x, point.y, ringR, 0, Math.PI * 2);
       ctx.stroke();
     }
+
+    if (!reduceMotion) {
+      const spin = time / 700;
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(244, 254, 255, 0.9)";
+      ctx.lineWidth = 1.8;
+      ctx.arc(point.x, point.y, radius + 12, spin, spin + 0.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(180, 140, 255, 0.7)";
+      ctx.lineWidth = 1.2;
+      ctx.arc(point.x, point.y, radius + 17, -spin * 0.8, -spin * 0.8 + 0.7);
+      ctx.stroke();
+      for (let i = 0; i < 8; i += 1) {
+        const angle = spin + (i * Math.PI) / 4;
+        const orbit = radius + 20 + Math.sin(time / 360 + i) * 3;
+        const sx = point.x + Math.cos(angle) * orbit;
+        const sy = point.y + Math.sin(angle) * orbit;
+        ctx.beginPath();
+        ctx.fillStyle = i % 2 === 0 ? "rgba(244, 254, 255, 0.95)" : "rgba(180, 160, 255, 0.85)";
+        ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   function drawNeuralField(width, height, time) {
     const cx = width * 0.5;
     const cy = height * 0.48;
+    drawScreenWeb(width, height, time);
+    const projected = meshNodes.map(function (node) {
+      return projectMesh(node, time, width, height);
+    });
+
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 5; i += 1) {
-      const spin = reduceMotion ? i * 0.4 : time / (5200 + i * 420);
+    meshLinks.forEach(function (link, index) {
+      const a = projected[link.a];
+      const b = projected[link.b];
+      const depth = (meshNodes[link.a].z + meshNodes[link.b].z) / 2;
+      const mx = (a.x + b.x) / 2 + link.bend * 0.15;
+      const my = (a.y + b.y) / 2 - link.bend * 0.08;
       ctx.beginPath();
-      ctx.strokeStyle = "rgba(124, 240, 255, " + (0.05 + (i % 2) * 0.03) + ")";
-      ctx.lineWidth = 1;
-      ctx.ellipse(
-        cx,
-        cy,
-        width * (0.2 + i * 0.08),
-        height * (0.16 + i * 0.06),
-        spin,
-        0,
-        Math.PI * 2
-      );
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(mx, my, b.x, b.y);
+      ctx.strokeStyle = "rgba(150, 230, 255, " + (0.1 + depth * 0.18) + ")";
+      ctx.lineWidth = depth > 0.6 ? 1.15 : 0.75;
       ctx.stroke();
+      if (index % 5 === 0) {
+        ctx.strokeStyle = "rgba(" + meshNodes[link.a].rgb + ", " + (0.08 + depth * 0.12) + ")";
+        ctx.stroke();
+      }
+    });
+
+    projected.forEach(function (point, index) {
+      const node = meshNodes[index];
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(" + node.rgb + ", " + Math.min(0.85, point.a + 0.18) + ")";
+      ctx.arc(point.x, point.y, Math.max(0.8, point.r), 0, Math.PI * 2);
+      ctx.fill();
+      if (node.z > 0.55) {
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(" + node.rgb + ", 0.12)";
+        ctx.arc(point.x, point.y, point.r + 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    if (!reduceMotion) {
+      meshPulses.forEach(function (pulse) {
+        const link = meshLinks[pulse.link];
+        if (!link) {
+          return;
+        }
+        const a = projected[link.a];
+        const b = projected[link.b];
+        const t = (time * pulse.speed + pulse.offset) % 1;
+        const mx = (a.x + b.x) / 2 + link.bend * 0.15;
+        const my = (a.y + b.y) / 2 - link.bend * 0.08;
+        const bead = pointOnCurve(a, { x: mx, y: my }, b, t);
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(220, 250, 255, 0.78)";
+        ctx.arc(bead.x, bead.y, 1.45, 0, Math.PI * 2);
+        ctx.fill();
+      });
     }
-    const haze = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.min(width, height) * 0.42);
-    haze.addColorStop(0, "rgba(124, 240, 255, 0.08)");
+
+    motes.forEach(function (mote, index) {
+      const drift = reduceMotion ? 0 : time * 0.00003 * mote.s;
+      const parallax = 0.12 + mote.z * 0.28;
+      const x = ((mote.x + drift + camera.x * parallax * 0.0004) % 1) * width;
+      const y = ((mote.y + Math.sin(time / 2800 + mote.phase) * 0.02) % 1) * height;
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(" + mote.rgb + ", " + (0.18 + mote.z * 0.28) + ")";
+      ctx.arc(x, y, 0.7 + mote.z * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      if (index % 7 === 0) {
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(" + mote.rgb + ", 0.08)";
+        ctx.arc(x, y, 4 + mote.z * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    const haze = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.min(width, height) * 0.5);
+    haze.addColorStop(0, "rgba(124, 240, 255, 0.07)");
     haze.addColorStop(1, "rgba(124, 240, 255, 0)");
     ctx.fillStyle = haze;
     ctx.fillRect(0, 0, width, height);
     ctx.restore();
 
-    ctx.strokeStyle = "rgba(124, 240, 255, 0.45)";
+    if (graphNodes.length) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      graphNodes.forEach(function (node, nodeIndex) {
+        if (node.kind !== "region" && node.kind !== "goal") {
+          return;
+        }
+        const anchor = project(node);
+        let linked = 0;
+        for (let i = 0; i < projected.length && linked < 12; i += 1) {
+          const point = projected[i];
+          const dist = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+          if (dist > 24 && dist < 170) {
+            ctx.beginPath();
+            ctx.moveTo(anchor.x, anchor.y);
+            ctx.quadraticCurveTo(
+              (anchor.x + point.x) / 2 + ((nodeIndex + i) % 2 === 0 ? 10 : -10),
+              (anchor.y + point.y) / 2,
+              point.x,
+              point.y
+            );
+            ctx.strokeStyle = "rgba(" + node.rgb + ", 0.28)";
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+            linked += 1;
+          }
+        }
+      });
+      ctx.restore();
+    }
+
+    ctx.strokeStyle = "rgba(124, 240, 255, 0.35)";
     ctx.lineWidth = 1;
     const mark = 14;
     [[10, 10, 1, 1], [width - 10, 10, -1, 1], [10, height - 10, 1, -1], [width - 10, height - 10, -1, -1]].forEach(
@@ -917,27 +1248,56 @@
       const control = linkControl(a, b, index);
       drawSynapse(a, control, b, base, hot ? 2.2 : lit ? 1.25 : 0.8, lit && !compact);
       if (!reduceMotion && lit) {
-        const speed = link.kind === "goal" ? 1200 : 1800;
-        const t = ((time / speed) + index * 0.11) % 1;
+        const towardGoal = link.kind === "goal";
+        const speed = towardGoal ? 900 : 1800;
+        const travel = ((time / speed) + index * 0.11) % 1;
+        const t = towardGoal && link.b === "goal" ? travel : towardGoal ? 1 - travel : travel;
         const bead = pointOnCurve(a, control, b, t);
-        const trail = pointOnCurve(a, control, b, Math.max(0, t - 0.08));
+        const trailT = towardGoal && link.b === "goal" ? Math.max(0, t - 0.1) : Math.min(1, t + 0.08);
+        const trail = pointOnCurve(a, control, b, towardGoal && link.a === "goal" ? Math.min(1, t + 0.1) : trailT);
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         ctx.beginPath();
         ctx.strokeStyle = hot
           ? "rgba(244, 254, 255, 0.7)"
           : "rgba(" + nodeA.rgb + ", 0.55)";
-        ctx.lineWidth = hot ? 2.4 : 1.6;
+        ctx.lineWidth = towardGoal ? 2.1 : hot ? 2.4 : 1.6;
         ctx.moveTo(trail.x, trail.y);
         ctx.lineTo(bead.x, bead.y);
         ctx.stroke();
         ctx.beginPath();
-        ctx.fillStyle = hot ? "#ffffff" : "rgba(" + nodeA.rgb + ", 0.98)";
-        ctx.arc(bead.x, bead.y, hot ? 3 : 2.1, 0, Math.PI * 2);
+        ctx.fillStyle = hot || towardGoal ? "#ffffff" : "rgba(" + nodeA.rgb + ", 0.98)";
+        ctx.arc(bead.x, bead.y, towardGoal || hot ? 3 : 2.1, 0, Math.PI * 2);
         ctx.fill();
+        if (towardGoal) {
+          const t2 = (t + 0.45) % 1;
+          const bead2 = pointOnCurve(a, control, b, t2);
+          ctx.beginPath();
+          ctx.fillStyle = "rgba(180, 240, 255, 0.9)";
+          ctx.arc(bead2.x, bead2.y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     });
+
+    if (!reduceMotion && nodeById.goal) {
+      const goalPoint = projected.goal || project(nodeById.goal);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      goalStreams.forEach(function (stream) {
+        const travel = (time * stream.speed + stream.offset) % 1;
+        const dist = stream.radius * (1 - travel) * camera.scale;
+        const wobble = Math.sin(time / 700 + stream.angle) * 10;
+        const x = goalPoint.x + Math.cos(stream.angle + time / 5000) * (dist + wobble);
+        const y = goalPoint.y + Math.sin(stream.angle + time / 5000) * (dist + wobble);
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(" + stream.rgb + ", " + (0.25 + travel * 0.6) + ")";
+        ctx.arc(x, y, 1.2 + travel * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
 
     const ordered = graphNodes.slice().sort(function (a, b) {
       return a.y - b.y;
@@ -957,23 +1317,32 @@
       const showLabel =
         node.kind === "region" ||
         node.kind === "goal" ||
-        camera.scale > 0.92 ||
         node.id === hoverId ||
-        (activeRegion && node.regionId === activeRegion);
+        (activeRegion && node.regionId === activeRegion) ||
+        (camera.scale > 1.18 && (node.kind === "habit" || node.kind === "note"));
       if (showLabel && height > 90) {
-        const label = node.kind === "goal" ? "Goal" : node.label;
+        const label =
+          node.kind === "goal"
+            ? goal
+              ? shortLabel(goal, 18)
+              : "Goal"
+            : node.label;
         const radius = Math.max(3.2, node.radius * camera.scale);
-        const labelY = point.y + radius + 7;
+        const labelY = point.y + radius + 10;
         drawLabel(label, point.x, labelY, lit);
+        if (node.kind === "goal" && goal) {
+          drawLabel("Goal", point.x, labelY + 15, lit);
+        }
       }
     });
   }
 
   function tick() {
+    const time = Date.now();
     if (!reduceMotion) {
       stepForces(0.85);
-      drawField(Date.now());
     }
+    drawField(time);
     draw();
     requestAnimationFrame(tick);
   }
@@ -1159,7 +1528,7 @@
         focused.scrollIntoView({ block: "nearest" });
       }
     }
-    resize();
+    fitView();
   }
 
   function clearPanel() {
@@ -1173,7 +1542,7 @@
       button.classList.remove("is-active");
     });
     resetNoteForm();
-    resize();
+    fitView();
   }
 
   function openGraphNode(node) {
