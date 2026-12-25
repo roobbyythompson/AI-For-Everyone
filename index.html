@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#070706" />
     <meta
       name="description"
-      content="A 3D life map. Drag the brain, type a note or log a habit, and see how School, Money, Health, and Plans affect each other."
+      content="A 2D neural life map. Tap a region, type a note or log a habit, and see how School, Money, Health, and Plans affect each other."
     />
     <title>Life Map</title>
     <link
@@ -19,19 +19,20 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <canvas id="matrix" class="matrix" aria-hidden="true"></canvas>
     <div class="app">
       <header class="top">
         <p class="eyebrow">Life Map</p>
-        <h1>Brain</h1>
-        <p class="hint" id="hint">Drag to rotate. Open a region to type.</p>
+        <h1>Network</h1>
+        <p class="hint" id="hint">Tap a node. Open a region to type.</p>
         <p class="echo" id="echo" hidden></p>
       </header>
 
-      <main class="stage" aria-label="3D life map">
+      <main class="stage" aria-label="2D neural life map">
         <canvas
-          id="brain"
-          class="brain"
-          aria-label="3D brain. Drag to rotate. Tap School, Money, Health, or Plans."
+          id="network"
+          class="network"
+          aria-label="2D neural network. Tap School, Money, Health, or Plans."
         ></canvas>
       </main>
 

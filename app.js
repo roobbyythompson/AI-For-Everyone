@@ -24,36 +24,66 @@
   const regions = {
     school: {
       name: "School",
-      rgb: [168, 154, 122],
       kicker: "Learning",
       extra:
         "First Model Lab is a finished course project: look at data, clean it, pick clues, teach a model, and test one day.",
-      anchor: { x: -0.32, y: 0.34, z: 0.38 },
+      x: 0.28,
+      y: 0.3,
     },
     money: {
       name: "Money",
-      rgb: [176, 142, 96],
       kicker: "Choices",
       extra: "",
-      anchor: { x: 0.32, y: 0.34, z: 0.38 },
+      x: 0.72,
+      y: 0.3,
     },
     health: {
       name: "Health",
-      rgb: [150, 118, 108],
       kicker: "Wellbeing",
       extra: "",
-      anchor: { x: -0.34, y: 0.08, z: 0.22 },
+      x: 0.28,
+      y: 0.7,
     },
     plans: {
       name: "Plans",
-      rgb: [132, 138, 132],
       kicker: "Next steps",
       extra: "",
-      anchor: { x: 0.34, y: 0.08, z: 0.22 },
+      x: 0.72,
+      y: 0.7,
     },
   };
 
-  const canvas = document.getElementById("brain");
+  const hiddenNodes = [
+    { id: "h1", x: 0.5, y: 0.18 },
+    { id: "h2", x: 0.5, y: 0.5 },
+    { id: "h3", x: 0.5, y: 0.82 },
+    { id: "h4", x: 0.14, y: 0.5 },
+    { id: "h5", x: 0.86, y: 0.5 },
+    { id: "h6", x: 0.38, y: 0.5 },
+    { id: "h7", x: 0.62, y: 0.5 },
+  ];
+  const hiddenEdges = [
+    ["school", "h1"],
+    ["money", "h1"],
+    ["school", "h4"],
+    ["health", "h4"],
+    ["money", "h5"],
+    ["plans", "h5"],
+    ["health", "h3"],
+    ["plans", "h3"],
+    ["school", "h6"],
+    ["health", "h6"],
+    ["money", "h7"],
+    ["plans", "h7"],
+    ["h1", "h2"],
+    ["h2", "h3"],
+    ["h4", "h6"],
+    ["h6", "h2"],
+    ["h2", "h7"],
+    ["h7", "h5"],
+  ];
+
+  const canvas = document.getElementById("network");
   const ctx = canvas.getContext("2d");
   const app = document.querySelector(".app");
   const panel = document.getElementById("panel");
@@ -79,20 +109,8 @@
   const toolStatus = document.getElementById("tool-status");
   const regionButtons = Array.from(document.querySelectorAll(".region-btn"));
 
-  const mesh = buildBrainMesh();
-
-  let yaw = 0.55;
-  let pitch = -0.22;
-  let zoom = 1;
   let activeRegion = null;
   let editingId = null;
-  let dragging = false;
-  let dragMoved = false;
-  let lastX = 0;
-  let lastY = 0;
-  let pinchStart = 0;
-  let zoomStart = 1;
-  let idleSpin = !reduceMotion;
   let projectedAnchors = {};
   let notes = loadNotes();
   let habits = loadHabits();
@@ -304,202 +322,6 @@
     refreshButtons();
   }
 
-  function fold(x, y, z) {
-    const gyri =
-      0.028 * Math.sin(7.2 * z + 4.4 * y) * Math.cos(5.6 * x + 1.2) +
-      0.02 * Math.sin(11.5 * y - 6.2 * z + 2.4 * x) +
-      0.014 * Math.cos(15.5 * z + 8.5 * x) +
-      0.01 * Math.sin(19 * y + 12 * z);
-    const fissure = Math.exp(-(x * x) / 0.008) * Math.max(0, 0.2 + y) * 0.14;
-    return gyri - fissure;
-  }
-
-  function brainPoint(theta, phi) {
-    let x = Math.sin(phi) * Math.cos(theta);
-    let y = Math.cos(phi);
-    let z = Math.sin(phi) * Math.sin(theta);
-
-    x *= 0.7;
-    y *= 0.58;
-    z *= 0.92;
-
-    if (z > 0.2) {
-      const front = (z - 0.2) / 0.75;
-      x *= 1 - front * 0.16;
-      y *= 1 - front * 0.06;
-    }
-    if (z < -0.35) {
-      y *= 0.96;
-      x *= 0.98;
-    }
-    if (y < 0) {
-      y *= 0.9;
-    }
-
-    const temporal =
-      Math.exp(-((y + 0.16) * (y + 0.16)) / 0.045) *
-      Math.exp(-((z - 0.02) * (z - 0.02)) / 0.16);
-    y -= temporal * 0.1;
-    x += Math.sign(x || 1) * temporal * 0.05;
-
-    const bump = fold(x, y, z);
-    const len = Math.hypot(x, y, z) || 1;
-    x += (x / len) * bump;
-    y += (y / len) * bump;
-    z += (z / len) * bump;
-
-    return { x: x, y: y + 0.12, z: z, fold: bump };
-  }
-
-  function addSphere(faces, center, radius, squash, segs, kind) {
-    const rings = segs;
-    const slices = segs * 2;
-    for (let i = 0; i < rings; i += 1) {
-      const phi0 = (i / rings) * Math.PI;
-      const phi1 = ((i + 1) / rings) * Math.PI;
-      for (let j = 0; j < slices; j += 1) {
-        const th0 = (j / slices) * Math.PI * 2;
-        const th1 = ((j + 1) / slices) * Math.PI * 2;
-        const pts = [
-          spherePoint(center, radius, squash, th0, phi0, kind),
-          spherePoint(center, radius, squash, th1, phi0, kind),
-          spherePoint(center, radius, squash, th1, phi1, kind),
-          spherePoint(center, radius, squash, th0, phi1, kind),
-        ];
-        faces.push({ pts: [pts[0], pts[1], pts[2]], kind: kind });
-        faces.push({ pts: [pts[0], pts[2], pts[3]], kind: kind });
-      }
-    }
-  }
-
-  function spherePoint(center, radius, squash, theta, phi, kind) {
-    let x = Math.sin(phi) * Math.cos(theta);
-    let y = Math.cos(phi);
-    let z = Math.sin(phi) * Math.sin(theta);
-    let ridge = 0;
-    if (kind === "cerebellum") {
-      ridge = 0.045 * Math.sin(y * 28);
-      x += x * ridge;
-      z += z * ridge;
-    }
-    return {
-      x: center.x + x * radius * squash.x,
-      y: center.y + y * radius * squash.y,
-      z: center.z + z * radius * squash.z,
-      fold: ridge,
-    };
-  }
-
-  function buildBrainMesh() {
-    const faces = [];
-    const rings = 32;
-    const slices = 44;
-    for (let i = 0; i < rings; i += 1) {
-      const phi0 = (i / rings) * Math.PI;
-      const phi1 = ((i + 1) / rings) * Math.PI;
-      for (let j = 0; j < slices; j += 1) {
-        const th0 = (j / slices) * Math.PI * 2;
-        const th1 = ((j + 1) / slices) * Math.PI * 2;
-        const a = brainPoint(th0, phi0);
-        const b = brainPoint(th1, phi0);
-        const c = brainPoint(th1, phi1);
-        const d = brainPoint(th0, phi1);
-        faces.push({ pts: [a, b, c], kind: "cortex" });
-        faces.push({ pts: [a, c, d], kind: "cortex" });
-      }
-    }
-
-    addSphere(
-      faces,
-      { x: 0, y: -0.34, z: -0.62 },
-      0.28,
-      { x: 1.15, y: 0.62, z: 0.78 },
-      16,
-      "cerebellum"
-    );
-
-    for (let i = 0; i < 10; i += 1) {
-      const y0 = -0.46 - i * 0.055;
-      const y1 = y0 - 0.055;
-      const r0 = 0.075 - i * 0.002;
-      const r1 = 0.07 - i * 0.002;
-      for (let j = 0; j < 12; j += 1) {
-        const t0 = (j / 12) * Math.PI * 2;
-        const t1 = ((j + 1) / 12) * Math.PI * 2;
-        const point = function (t, y, r) {
-          return {
-            x: Math.cos(t) * r,
-            y: y,
-            z: -0.2 + Math.sin(t) * r * 0.72,
-            fold: 0,
-          };
-        };
-        faces.push({
-          pts: [point(t0, y0, r0), point(t1, y0, r0), point(t1, y1, r1)],
-          kind: "stem",
-        });
-        faces.push({
-          pts: [point(t0, y0, r0), point(t1, y1, r1), point(t0, y1, r1)],
-          kind: "stem",
-        });
-      }
-    }
-
-    return faces;
-  }
-
-  function nearestRegion(point) {
-    let best = "school";
-    let bestD = Infinity;
-    REGION_IDS.forEach(function (id) {
-      const a = regions[id].anchor;
-      const d =
-        (point.x - a.x) * (point.x - a.x) +
-        (point.y - a.y) * (point.y - a.y) +
-        (point.z - a.z) * (point.z - a.z);
-      if (d < bestD) {
-        bestD = d;
-        best = id;
-      }
-    });
-    return best;
-  }
-
-  function centroid(pts) {
-    return {
-      x: (pts[0].x + pts[1].x + pts[2].x) / 3,
-      y: (pts[0].y + pts[1].y + pts[2].y) / 3,
-      z: (pts[0].z + pts[1].z + pts[2].z) / 3,
-      fold: ((pts[0].fold || 0) + (pts[1].fold || 0) + (pts[2].fold || 0)) / 3,
-    };
-  }
-
-  function rotate(point) {
-    const cy = Math.cos(yaw);
-    const sy = Math.sin(yaw);
-    const cp = Math.cos(pitch);
-    const sp = Math.sin(pitch);
-    const x1 = point.x * cy + point.z * sy;
-    const z1 = -point.x * sy + point.z * cy;
-    const y2 = point.y * cp - z1 * sp;
-    const z2 = point.y * sp + z1 * cp;
-    return { x: x1, y: y2, z: z2, fold: point.fold };
-  }
-
-  function normalOf(pts) {
-    const ax = pts[1].x - pts[0].x;
-    const ay = pts[1].y - pts[0].y;
-    const az = pts[1].z - pts[0].z;
-    const bx = pts[2].x - pts[0].x;
-    const by = pts[2].y - pts[0].y;
-    const bz = pts[2].z - pts[0].z;
-    const nx = ay * bz - az * by;
-    const ny = az * bx - ax * bz;
-    const nz = ax * by - ay * bx;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    return { x: nx / len, y: ny / len, z: nz / len };
-  }
-
   function resize() {
     const stage = canvas.parentElement;
     const rect = stage.getBoundingClientRect();
@@ -511,58 +333,35 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function project(point, width, height) {
-    const depth = 2.7 - point.z * zoom;
-    const scale = (Math.min(width, height) * 0.78 * zoom) / depth;
-    return {
-      x: width / 2 + point.x * scale,
-      y: height / 2 - point.y * scale + height * 0.02,
-      z: point.z,
-      scale: scale,
-    };
+  function layout(width, height) {
+    const padX = Math.max(36, width * 0.12);
+    const padY = Math.max(28, height * 0.16);
+    const innerW = Math.max(1, width - padX * 2);
+    const innerH = Math.max(1, height - padY * 2);
+    function place(point) {
+      return {
+        x: padX + point.x * innerW,
+        y: padY + point.y * innerH,
+      };
+    }
+    const nodes = {};
+    REGION_IDS.forEach(function (id) {
+      nodes[id] = place(regions[id]);
+    });
+    hiddenNodes.forEach(function (node) {
+      nodes[node.id] = place(node);
+    });
+    return nodes;
   }
 
-  function faceColor(face) {
-    const n = rotate(normalOf(face.pts));
-    const ndot = Math.max(0.08, n.x * -0.42 + n.y * 0.58 + n.z * 0.68);
-    const rim = Math.max(0, n.x * 0.55 + n.z * 0.2);
-    let base = [118, 108, 96];
-    if (face.kind === "cerebellum") {
-      base = [104, 96, 86];
-    } else if (face.kind === "stem") {
-      base = [86, 80, 72];
+  function nodeLit(id) {
+    if (REGION_IDS.indexOf(id) === -1) {
+      return !activeRegion;
     }
-    const c = centroid(face.pts);
-    const groove = Math.max(0, 0.012 - (c.fold || 0));
-    const shadeGroove = 1 - Math.min(0.42, groove * 8);
-    const regionId = face.kind === "cortex" ? nearestRegion(c) : null;
-    let rgb = base.slice();
-    if (regionId) {
-      const region = regions[regionId];
-      const anchor = region.anchor;
-      const dist = Math.hypot(c.x - anchor.x, c.y - anchor.y, c.z - anchor.z);
-      const influence = Math.max(0, 1 - dist / 0.62);
-      const lit = !activeRegion || activeRegion === regionId;
-      const pulsing = Date.now() < pulseUntil && pulseIds.indexOf(regionId) !== -1;
-      const mix = lit
-        ? influence * (activeRegion ? 0.55 : 0.18 + (habits[regionId].on ? 0.16 : 0) + (pulsing ? 0.18 : 0))
-        : influence * 0.06;
-      rgb = [
-        base[0] * (1 - mix) + region.rgb[0] * mix,
-        base[1] * (1 - mix) + region.rgb[1] * mix,
-        base[2] * (1 - mix) + region.rgb[2] * mix,
-      ];
-    }
-    const shade = (0.34 + ndot * 0.7) * shadeGroove;
-    const warm = rim * 28;
     return (
-      "rgb(" +
-      Math.round(Math.min(255, rgb[0] * shade + warm)) +
-      "," +
-      Math.round(Math.min(255, rgb[1] * shade + warm * 0.72)) +
-      "," +
-      Math.round(Math.min(255, rgb[2] * shade + warm * 0.4)) +
-      ")"
+      !activeRegion ||
+      activeRegion === id ||
+      (echo && echo.affected.indexOf(id) !== -1)
     );
   }
 
@@ -570,81 +369,81 @@
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     ctx.clearRect(0, 0, width, height);
+    if (width < 8 || height < 8) {
+      return;
+    }
+    const nodes = layout(width, height);
+    const pulsing = Date.now() < pulseUntil;
+    const pulse =
+      pulsing && !reduceMotion ? 0.5 + 0.5 * Math.sin(Date.now() / 90) : pulsing ? 1 : 0;
 
-    const drawn = mesh.map(function (face) {
-      const pts = face.pts.map(rotate);
-      return {
-        face: face,
-        pts: pts,
-        depth: (pts[0].z + pts[1].z + pts[2].z) / 3,
-      };
-    });
-    drawn.sort(function (a, b) {
-      return a.depth - b.depth;
-    });
-
-    drawn.forEach(function (item) {
-      const n = normalOf(item.pts);
-      if (n.z < -0.02) {
-        return;
-      }
-      const a = project(item.pts[0], width, height);
-      const b = project(item.pts[1], width, height);
-      const c = project(item.pts[2], width, height);
+    hiddenEdges.forEach(function (edge) {
+      const a = nodes[edge[0]];
+      const b = nodes[edge[1]];
+      const regionEnd = REGION_IDS.indexOf(edge[0]) !== -1 ? edge[0] : edge[1];
+      const lit = nodeLit(regionEnd);
+      const hot = pulsing && pulseIds.indexOf(regionEnd) !== -1;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
-      ctx.lineTo(c.x, c.y);
-      ctx.closePath();
-      ctx.fillStyle = faceColor(item.face);
+      ctx.strokeStyle = hot
+        ? "rgba(196, 165, 116," + (0.35 + pulse * 0.4) + ")"
+        : lit
+          ? "rgba(196, 165, 116, 0.28)"
+          : "rgba(196, 165, 116, 0.1)";
+      ctx.lineWidth = hot ? 1.5 : 1;
+      ctx.stroke();
+    });
+
+    LINKS.forEach(function (link) {
+      const a = nodes[link.a];
+      const b = nodes[link.b];
+      const lit = !activeRegion || activeRegion === link.a || activeRegion === link.b;
+      const hot =
+        pulsing && (pulseIds.indexOf(link.a) !== -1 || pulseIds.indexOf(link.b) !== -1);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = hot
+        ? "rgba(231, 225, 214," + (0.45 + pulse * 0.4) + ")"
+        : lit
+          ? "rgba(196, 165, 116, 0.55)"
+          : "rgba(196, 165, 116, 0.12)";
+      ctx.lineWidth = hot ? 2 : lit ? 1.4 : 1;
+      ctx.stroke();
+    });
+
+    hiddenNodes.forEach(function (node) {
+      const point = nodes[node.id];
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(196, 165, 116, 0.55)";
+      ctx.arc(point.x, point.y, height < 140 ? 2.5 : 3.5, 0, Math.PI * 2);
       ctx.fill();
     });
 
-    drawLinks(width, height);
-
     projectedAnchors = {};
     REGION_IDS.forEach(function (id) {
-      const rotated = rotate(regions[id].anchor);
-      const screen = project(rotated, width, height);
-      projectedAnchors[id] = {
-        x: screen.x,
-        y: screen.y,
-        z: rotated.z,
-        front: rotated.z > -0.02,
-      };
-      if (!projectedAnchors[id].front || height < 120) {
-        return;
-      }
+      const point = nodes[id];
+      const lit = nodeLit(id);
+      const hot = pulsing && pulseIds.indexOf(id) !== -1;
+      const radius =
+        (height < 140 ? 11 : 16) + (hot ? pulse * 3 : 0) + (habits[id].on ? 2 : 0);
+      projectedAnchors[id] = { x: point.x, y: point.y };
       ctx.beginPath();
-      ctx.fillStyle = activeRegion === id ? "#e7e1d6" : "rgba(231, 225, 214, 0.72)";
-      ctx.font = "500 11px Helvetica, Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(regions[id].name, screen.x, screen.y - 8);
-    });
-  }
-
-  function drawLinks(width, height) {
-    LINKS.forEach(function (link) {
-      const from = rotate(regions[link.a].anchor);
-      const to = rotate(regions[link.b].anchor);
-      if (from.z < -0.15 && to.z < -0.15) {
-        return;
-      }
-      const start = project(from, width, height);
-      const end = project(to, width, height);
-      const active =
-        !activeRegion || activeRegion === link.a || activeRegion === link.b;
-      const pulsing =
-        Date.now() < pulseUntil &&
-        (pulseIds.indexOf(link.a) !== -1 || pulseIds.indexOf(link.b) !== -1);
+      ctx.fillStyle = lit ? "#c4a574" : "rgba(196, 165, 116, 0.28)";
+      ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+      ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(start.x, start.y);
-      ctx.lineTo(end.x, end.y);
-      ctx.strokeStyle = active
-        ? "rgba(196, 165, 116," + (pulsing ? 0.7 : 0.32) + ")"
-        : "rgba(196, 165, 116, 0.1)";
-      ctx.lineWidth = pulsing ? 1.4 : 1;
+      ctx.strokeStyle = activeRegion === id ? "#e7e1d6" : "rgba(231, 225, 214, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.arc(point.x, point.y, radius + 4, 0, Math.PI * 2);
       ctx.stroke();
+      if (height > 180) {
+        ctx.fillStyle = lit ? "#e7e1d6" : "rgba(231, 225, 214, 0.55)";
+        ctx.font = "500 12px Helvetica, Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(regions[id].name, point.x, point.y - radius - 8);
+      }
     });
   }
 
@@ -665,9 +464,6 @@
   }
 
   function tick() {
-    if (idleSpin && !dragging) {
-      yaw += 0.0024;
-    }
     draw();
     requestAnimationFrame(tick);
   }
@@ -677,10 +473,10 @@
     const x = clientX - rect.left;
     const y = clientY - rect.top;
     let best = null;
-    let bestD = 42;
+    let bestD = 36;
     REGION_IDS.forEach(function (id) {
       const anchor = projectedAnchors[id];
-      if (!anchor || !anchor.front) {
+      if (!anchor) {
         return;
       }
       const d = Math.hypot(anchor.x - x, anchor.y - y);
@@ -788,7 +584,6 @@
   function showPanel(regionId) {
     const region = regions[regionId];
     activeRegion = regionId;
-    idleSpin = false;
     app.classList.add("is-open");
     panel.hidden = false;
     panelActions.hidden = false;
@@ -801,7 +596,7 @@
       panelExtra.hidden = true;
       panelExtra.textContent = "";
     }
-    hint.textContent = region.name + " is open. Drag to rotate.";
+    hint.textContent = region.name + " is open. Tap another node to switch.";
     renderLinks();
     regionButtons.forEach(function (button) {
       button.classList.toggle(
@@ -818,11 +613,10 @@
 
   function clearPanel() {
     activeRegion = null;
-    idleSpin = !reduceMotion;
     app.classList.remove("is-open");
     panel.hidden = true;
     panelActions.hidden = true;
-    hint.textContent = "Drag to rotate. Open a region to type.";
+    hint.textContent = "Tap a node. Open a region to type.";
     regionButtons.forEach(function (button) {
       button.classList.remove("is-active");
     });
@@ -886,6 +680,7 @@
     }
     refreshButtons();
     if (activeRegion) {
+      renderLinks();
       syncHabitForm();
       renderNotes();
     }
@@ -893,89 +688,12 @@
   }
 
   function bindPointer() {
-    canvas.addEventListener("pointerdown", function (event) {
-      canvas.setPointerCapture(event.pointerId);
-      dragging = true;
-      dragMoved = false;
-      lastX = event.clientX;
-      lastY = event.clientY;
-      idleSpin = false;
+    canvas.addEventListener("pointerup", function (event) {
+      const regionId = hitRegion(event.clientX, event.clientY);
+      if (regionId) {
+        showPanel(regionId);
+      }
     });
-
-    canvas.addEventListener("pointermove", function (event) {
-      if (!dragging) {
-        return;
-      }
-      const dx = event.clientX - lastX;
-      const dy = event.clientY - lastY;
-      if (Math.hypot(dx, dy) > 5) {
-        dragMoved = true;
-      }
-      yaw += dx * 0.01;
-      pitch += dy * 0.01;
-      pitch = Math.max(-1.1, Math.min(1.1, pitch));
-      lastX = event.clientX;
-      lastY = event.clientY;
-    });
-
-    function endPointer(event) {
-      if (!dragging) {
-        return;
-      }
-      dragging = false;
-      if (!dragMoved) {
-        const regionId = hitRegion(event.clientX, event.clientY);
-        if (regionId) {
-          showPanel(regionId);
-          return;
-        }
-      }
-      if (!activeRegion) {
-        idleSpin = !reduceMotion;
-      }
-    }
-
-    canvas.addEventListener("pointerup", endPointer);
-    canvas.addEventListener("pointercancel", function () {
-      dragging = false;
-    });
-
-    canvas.addEventListener(
-      "wheel",
-      function (event) {
-        event.preventDefault();
-        zoom = Math.max(0.72, Math.min(1.55, zoom + (event.deltaY > 0 ? -0.06 : 0.06)));
-      },
-      { passive: false }
-    );
-
-    canvas.addEventListener(
-      "touchstart",
-      function (event) {
-        if (event.touches.length === 2) {
-          pinchStart = Math.hypot(
-            event.touches[0].clientX - event.touches[1].clientX,
-            event.touches[0].clientY - event.touches[1].clientY
-          );
-          zoomStart = zoom;
-        }
-      },
-      { passive: true }
-    );
-
-    canvas.addEventListener(
-      "touchmove",
-      function (event) {
-        if (event.touches.length === 2 && pinchStart) {
-          const dist = Math.hypot(
-            event.touches[0].clientX - event.touches[1].clientX,
-            event.touches[0].clientY - event.touches[1].clientY
-          );
-          zoom = Math.max(0.72, Math.min(1.55, zoomStart * (dist / pinchStart)));
-        }
-      },
-      { passive: true }
-    );
   }
 
   regionButtons.forEach(function (button) {
@@ -1085,11 +803,69 @@
     }
   });
 
-  window.addEventListener("resize", resize);
+  const matrix = document.getElementById("matrix");
+  const matrixCtx = matrix.getContext("2d");
+
+  function resizeMatrix() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    matrix.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+    matrix.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+    matrixCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawMatrix(time) {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const gap = width < 420 ? 28 : 36;
+    const drift = reduceMotion ? 0 : time * 0.018;
+    const shiftX = drift % gap;
+    const shiftY = (drift * 0.62) % gap;
+
+    matrixCtx.clearRect(0, 0, width, height);
+    matrixCtx.fillStyle = "#070706";
+    matrixCtx.fillRect(0, 0, width, height);
+
+    matrixCtx.strokeStyle = "rgba(196, 165, 116, 0.16)";
+    matrixCtx.lineWidth = 1;
+    matrixCtx.beginPath();
+    for (let x = -gap + shiftX; x <= width + gap; x += gap) {
+      matrixCtx.moveTo(x + 0.5, 0);
+      matrixCtx.lineTo(x + 0.5, height);
+    }
+    for (let y = -gap + shiftY; y <= height + gap; y += gap) {
+      matrixCtx.moveTo(0, y + 0.5);
+      matrixCtx.lineTo(width, y + 0.5);
+    }
+    matrixCtx.stroke();
+
+    matrixCtx.fillStyle = "rgba(196, 165, 116, 0.28)";
+    for (let x = -gap + shiftX; x <= width + gap; x += gap) {
+      for (let y = -gap + shiftY; y <= height + gap; y += gap) {
+        matrixCtx.fillRect(x - 1, y - 1, 2, 2);
+      }
+    }
+  }
+
+  function tickMatrix(time) {
+    drawMatrix(time || 0);
+    if (!reduceMotion) {
+      requestAnimationFrame(tickMatrix);
+    }
+  }
+
+  window.addEventListener("resize", function () {
+    resize();
+    resizeMatrix();
+    if (reduceMotion) {
+      drawMatrix(0);
+    }
+  });
 
   refreshButtons();
   renderEcho();
   bindPointer();
   resize();
+  resizeMatrix();
   tick();
+  tickMatrix(0);
 })();
