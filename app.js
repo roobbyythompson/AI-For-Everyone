@@ -3,6 +3,7 @@
   const HABIT_KEY = "lifeMap.habits.v1";
   const ECHO_KEY = "lifeMap.echo.v1";
   const GOAL_KEY = "lifeMap.goal.v1";
+  const LAYOUT_KEY = "lifeMap.layout.v1";
   const REGION_IDS = ["school", "money", "health", "plans"];
   const NOTE_NODE_CAP = 6;
   const DEFAULT_HABITS = {
@@ -105,7 +106,9 @@
   let nodeById = {};
   let camera = { x: 0, y: 0, scale: 1 };
   let fitted = false;
+  let viewHeld = false;
   let hoverId = null;
+  let layout = loadLayout();
   const pointers = new Map();
   let gesture = null;
   let pinchStart = null;
@@ -152,6 +155,8 @@
         meshNodes.push({
           x: (meshRand(seed) - 0.5) * layer.spread,
           y: (meshRand(seed + 17.3) - 0.5) * layer.spread * 0.78,
+          spanX: layer.spread,
+          spanY: layer.spread * 0.78,
           z: layer.depth,
           r: 0.7 + meshRand(seed + 4.2) * (layer.depth > 0.6 ? 1.8 : 1.1),
           phase: meshRand(seed + 9.1) * Math.PI * 2,
@@ -214,14 +219,34 @@
     }
   }
 
+  function wrapAround(value, center, span) {
+    const size = Math.max(1, span);
+    let delta = value - center;
+    delta -= Math.round(delta / size) * size;
+    return center + delta;
+  }
+
+  function wrapScreen(value, size, margin) {
+    const span = size + margin * 2;
+    let wrapped = (value + margin) % span;
+    if (wrapped < 0) {
+      wrapped += span;
+    }
+    return wrapped - margin;
+  }
+
   function projectMesh(node, time, width, height) {
     const driftX = reduceMotion ? 0 : Math.sin(time / 4200 + node.phase) * (3 + node.z * 7);
     const driftY = reduceMotion ? 0 : Math.cos(time / 5100 + node.phase) * (2 + node.z * 6);
     const parallax = 0.22 + node.z * 0.78;
     const scale = camera.scale * (0.52 + node.z * 0.48);
+    const camX = camera.x * parallax;
+    const camY = camera.y * parallax;
+    const worldX = wrapAround(node.x + driftX, camX, node.spanX);
+    const worldY = wrapAround(node.y + driftY, camY, node.spanY);
     return {
-      x: (node.x + driftX - camera.x * parallax) * scale + width / 2,
-      y: (node.y + driftY - camera.y * parallax) * scale + height / 2,
+      x: (worldX - camX) * scale + width / 2 + viewShift.x,
+      y: (worldY - camY) * scale + height / 2 + viewShift.y,
       r: node.r * (0.55 + node.z * 0.7) * Math.min(1.3, camera.scale),
       a: 0.1 + node.z * 0.38,
     };
@@ -237,19 +262,26 @@
       for (let col = 0; col < cols; col += 1) {
         const seed = row * 31 + col + 3;
         const depth = 0.25 + meshRand(seed) * 0.7;
-        const parallax = (0.15 + depth * 0.35) * 0.08;
         const drift = reduceMotion ? 0 : Math.sin(time / 3800 + seed) * (2 + depth * 3);
+        const panX = -camera.x * camera.scale;
+        const panY = -camera.y * camera.scale;
         points.push({
-          x:
+          x: wrapScreen(
             ((col + 0.5) / cols) * width +
-            (meshRand(seed + 1.7) - 0.5) * (width / cols) * 0.7 +
-            camera.x * parallax +
-            drift,
-          y:
+              (meshRand(seed + 1.7) - 0.5) * (width / cols) * 0.7 +
+              panX +
+              drift,
+            width,
+            28
+          ),
+          y: wrapScreen(
             ((row + 0.5) / rows) * height +
-            (meshRand(seed + 4.4) - 0.5) * (height / rows) * 0.7 +
-            camera.y * parallax * 0.6 -
-            drift * 0.4,
+              (meshRand(seed + 4.4) - 0.5) * (height / rows) * 0.7 +
+              panY -
+              drift * 0.4,
+            height,
+            28
+          ),
           depth: depth,
           rgb: MESH_RGB[Math.floor(meshRand(seed + 8.2) * MESH_RGB.length)],
         });
@@ -269,6 +301,9 @@
           return;
         }
         if (linkIndex === 2 && (index + 1) % cols === 0) {
+          return;
+        }
+        if (Math.hypot(other.x - point.x, other.y - point.y) > Math.max(width, height) * 0.28) {
           return;
         }
         ctx.beginPath();
@@ -317,6 +352,45 @@
       clean[id] = list.map(cleanNote).filter(Boolean);
     });
     return clean;
+  }
+
+  function loadLayoutFrom(parsed) {
+    const clean = {};
+    if (!parsed || typeof parsed !== "object") {
+      return clean;
+    }
+    Object.keys(parsed).forEach(function (id) {
+      const point = parsed[id];
+      if (
+        point &&
+        typeof point.x === "number" &&
+        typeof point.y === "number" &&
+        isFinite(point.x) &&
+        isFinite(point.y)
+      ) {
+        clean[id] = { x: point.x, y: point.y };
+      }
+    });
+    return clean;
+  }
+
+  function loadLayout() {
+    try {
+      return loadLayoutFrom(JSON.parse(localStorage.getItem(LAYOUT_KEY) || "null"));
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function saveLayout() {
+    const next = {};
+    graphNodes.forEach(function (node) {
+      if (node.placed) {
+        next[node.id] = { x: node.x, y: node.y };
+      }
+    });
+    layout = next;
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
   }
 
   function loadNotes() {
@@ -545,6 +619,11 @@
       fresh.y = old.y;
       fresh.vx = old.vx;
       fresh.vy = old.vy;
+      fresh.placed = Boolean(old.placed);
+    } else if (layout[id]) {
+      fresh.x = layout[id].x;
+      fresh.y = layout[id].y;
+      fresh.placed = true;
     }
     return fresh;
   }
@@ -570,6 +649,7 @@
       vy: 0,
       radius: goal ? 16 : 13,
       mass: 2.4,
+      placed: false,
       color: goal ? "#f4feff" : "#9fefff",
       rgb: goal ? "244, 254, 255" : "159, 239, 255",
     });
@@ -589,6 +669,7 @@
         vy: 0,
         radius: 11 + Math.min(7, count * 1.15) + (habits[id].on ? 2 : 0),
         mass: 1.8,
+        placed: false,
         color: region.color,
         rgb: region.rgb,
       });
@@ -610,6 +691,7 @@
         vy: 0,
         radius: habits[id].on ? 7.5 : 6,
         mass: 0.8,
+        placed: false,
         color: region.color,
         rgb: region.rgb,
       });
@@ -633,6 +715,7 @@
           vy: 0,
           radius: 5.2,
           mass: 0.7,
+          placed: false,
           color: region.color,
           rgb: region.rgb,
         });
@@ -714,7 +797,10 @@
     });
 
     graphNodes.forEach(function (node) {
-      if (gesture && gesture.mode === "node" && gesture.id === node.id) {
+      if (
+        node.placed ||
+        (gesture && gesture.mode === "node" && gesture.id === node.id)
+      ) {
         node.vx = 0;
         node.vy = 0;
         return;
@@ -784,6 +870,7 @@
     viewShift.x = usableMidX - width / 2;
     viewShift.y = usableMidY - height / 2;
     fitted = true;
+    viewHeld = false;
   }
 
   function project(node) {
@@ -881,9 +968,19 @@
     fieldCtx.fillRect(0, 0, width, height);
 
     const drift = reduceMotion ? 0 : time * 0.00002;
+    const starPanX = camera.x * camera.scale * 0.42;
+    const starPanY = camera.y * camera.scale * 0.42;
     stars.forEach(function (star, index) {
-      const x = ((star.x + drift * star.s * (star.layer + 1) * 6) % 1) * width;
-      const y = ((star.y + Math.sin(time / 2400 + index) * 0.004 * star.layer) % 1) * height;
+      const x = wrapScreen(
+        (star.x + drift * star.s * (star.layer + 1) * 6) * width - starPanX,
+        width,
+        8
+      );
+      const y = wrapScreen(
+        (star.y + Math.sin(time / 2400 + index) * 0.004 * star.layer) * height - starPanY,
+        height,
+        8
+      );
       fieldCtx.beginPath();
       fieldCtx.fillStyle = "rgba(220, 245, 255, " + star.a + ")";
       fieldCtx.arc(x, y, star.r, 0, Math.PI * 2);
@@ -1077,6 +1174,9 @@
     meshLinks.forEach(function (link, index) {
       const a = projected[link.a];
       const b = projected[link.b];
+      if (Math.hypot(a.x - b.x, a.y - b.y) > Math.max(width, height) * 0.42) {
+        return;
+      }
       const depth = (meshNodes[link.a].z + meshNodes[link.b].z) / 2;
       const mx = (a.x + b.x) / 2 + link.bend * 0.15;
       const my = (a.y + b.y) / 2 - link.bend * 0.08;
@@ -1114,6 +1214,9 @@
         }
         const a = projected[link.a];
         const b = projected[link.b];
+        if (Math.hypot(a.x - b.x, a.y - b.y) > Math.max(width, height) * 0.42) {
+          return;
+        }
         const t = (time * pulse.speed + pulse.offset) % 1;
         const mx = (a.x + b.x) / 2 + link.bend * 0.15;
         const my = (a.y + b.y) / 2 - link.bend * 0.08;
@@ -1127,9 +1230,18 @@
 
     motes.forEach(function (mote, index) {
       const drift = reduceMotion ? 0 : time * 0.00003 * mote.s;
-      const parallax = 0.12 + mote.z * 0.28;
-      const x = ((mote.x + drift + camera.x * parallax * 0.0004) % 1) * width;
-      const y = ((mote.y + Math.sin(time / 2800 + mote.phase) * 0.02) % 1) * height;
+      const parallax = 0.35 + mote.z * 0.45;
+      const x = wrapScreen(
+        (mote.x + drift) * width - camera.x * camera.scale * parallax,
+        width,
+        12
+      );
+      const y = wrapScreen(
+        (mote.y + Math.sin(time / 2800 + mote.phase) * 0.02) * height -
+          camera.y * camera.scale * parallax,
+        height,
+        12
+      );
       ctx.beginPath();
       ctx.fillStyle = "rgba(" + mote.rgb + ", " + (0.18 + mote.z * 0.28) + ")";
       ctx.arc(x, y, 0.7 + mote.z * 1.4, 0, Math.PI * 2);
@@ -1528,7 +1640,6 @@
         focused.scrollIntoView({ block: "nearest" });
       }
     }
-    fitView();
   }
 
   function clearPanel() {
@@ -1537,12 +1648,11 @@
     app.classList.remove("is-open");
     panel.hidden = true;
     panelActions.hidden = true;
-    hint.textContent = "Drag the field. Tap a node to open it.";
+    hint.textContent = "Drag empty space to move the field. Drag a node to place it. Tap a node to open it.";
     regionButtons.forEach(function (button) {
       button.classList.remove("is-active");
     });
     resetNoteForm();
-    fitView();
   }
 
   function openGraphNode(node) {
@@ -1572,6 +1682,7 @@
       notes: notes,
       habits: habits,
       echo: echo,
+      layout: layout,
     };
   }
 
@@ -1620,6 +1731,14 @@
         affected: Array.isArray(parsed.echo.affected) ? parsed.echo.affected : [],
       });
     }
+    if (parsed.layout && typeof parsed.layout === "object") {
+      layout = loadLayoutFrom(parsed.layout);
+      localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+      graphNodes.forEach(function (node) {
+        node.placed = false;
+      });
+      nodeById = {};
+    }
     refreshButtons();
     rebuildGraph(true);
     if (activeRegion) {
@@ -1641,11 +1760,20 @@
     } else {
       camera.scale = next;
     }
+    viewHeld = true;
   }
 
   function bindGraph() {
     canvas.addEventListener("pointerdown", function (event) {
-      canvas.setPointerCapture(event.pointerId);
+      if (event.pointerType === "mouse" && event.button !== 0) {
+        return;
+      }
+      event.preventDefault();
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch (error) {
+        /* Capture is optional; move events still arrive on the canvas. */
+      }
       const point = canvasPoint(event);
       pointers.set(event.pointerId, point);
       if (pointers.size === 2) {
@@ -1669,6 +1797,8 @@
         moved: false,
         camX: camera.x,
         camY: camera.y,
+        nodeX: node ? node.x : 0,
+        nodeY: node ? node.y : 0,
       };
       canvas.classList.add("is-dragging");
     });
@@ -1684,6 +1814,7 @@
         const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
         camera.scale = pinchStart.scale;
         zoomBy(dist / pinchStart.dist, mid);
+        viewHeld = true;
         return;
       }
       const hover = hitNode(event.clientX, event.clientY);
@@ -1691,21 +1822,22 @@
       if (!gesture || gesture.mode === "pinch") {
         return;
       }
-      const dx = point.x - gesture.lastX;
-      const dy = point.y - gesture.lastY;
-      if (Math.hypot(point.x - gesture.startX, point.y - gesture.startY) > 6) {
+      if (Math.hypot(point.x - gesture.startX, point.y - gesture.startY) > 8) {
         gesture.moved = true;
       }
-      if (gesture.mode === "pan") {
+      if (gesture.mode === "pan" || (gesture.mode === "node" && !gesture.id)) {
         camera.x = gesture.camX - (point.x - gesture.startX) / camera.scale;
         camera.y = gesture.camY - (point.y - gesture.startY) / camera.scale;
+        viewHeld = true;
       } else if (gesture.mode === "node" && gesture.moved) {
         const node = nodeById[gesture.id];
         if (node) {
-          node.x += dx / camera.scale;
-          node.y += dy / camera.scale;
+          const world = screenToWorld(point.x, point.y);
+          node.x = world.x;
+          node.y = world.y;
           node.vx = 0;
           node.vy = 0;
+          node.placed = true;
         }
       }
       gesture.lastX = point.x;
@@ -1721,6 +1853,13 @@
         canvas.classList.remove("is-dragging");
         return;
       }
+      if (gesture.mode === "node" && gesture.moved) {
+        const node = nodeById[gesture.id];
+        if (node) {
+          node.placed = true;
+          saveLayout();
+        }
+      }
       if (gesture.mode !== "pinch" && !gesture.moved) {
         openGraphNode(nodeById[gesture.id] || hitNode(event.clientX, event.clientY));
       }
@@ -1730,6 +1869,9 @@
 
     canvas.addEventListener("pointerup", endPointer);
     canvas.addEventListener("pointercancel", function () {
+      if (gesture && gesture.mode === "node" && gesture.moved) {
+        saveLayout();
+      }
       pointers.clear();
       gesture = null;
       pinchStart = null;
@@ -1884,7 +2026,9 @@
   window.addEventListener("resize", function () {
     resize();
     resizeField();
-    fitView();
+    if (!viewHeld) {
+      fitView();
+    }
   });
 
   goalInput.value = goal;
