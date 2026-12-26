@@ -5,6 +5,7 @@
   const GOAL_KEY = "lifeMap.goal.v1";
   const LAYOUT_KEY = "lifeMap.layout.v1";
   const CHECKIN_KEY = "lifeMap.checkins.v1";
+  const PLAN_KEY = "lifeMap.plans.v1";
   const REGION_IDS = ["school", "money", "health", "plans"];
   const NOTE_NODE_CAP = 6;
   const DEFAULT_HABITS = {
@@ -75,6 +76,8 @@
   const panelActions = document.getElementById("panel-actions");
   const noteForm = document.getElementById("note-form");
   const noteInput = document.getElementById("note-input");
+  const noteDue = document.getElementById("note-due");
+  const noteOverdueFilter = document.getElementById("note-overdue-filter");
   const noteSave = document.getElementById("note-save");
   const noteCancel = document.getElementById("note-cancel");
   const noteList = document.getElementById("note-list");
@@ -94,6 +97,22 @@
   const checkinSave = document.getElementById("checkin-save");
   const checkinStatus = document.getElementById("checkin-status");
   const checkinLatest = document.getElementById("checkin-latest");
+  const weekView = document.getElementById("week-view");
+  const planForm = document.getElementById("plan-form");
+  const planText = document.getElementById("plan-text");
+  const planSave = document.getElementById("plan-save");
+  const planChosen = document.getElementById("plan-chosen");
+  const planDone = document.getElementById("plan-done");
+  const pathActionStatus = document.getElementById("path-action-status");
+  const pathActionHelp = document.getElementById("path-action-help");
+  const openStepRegion = document.getElementById("open-step-region");
+  const panelGoalHelp = document.getElementById("panel-goal-help");
+  const planRegionButtons = Array.from(document.querySelectorAll(".plan-region"));
+  const searchForm = document.getElementById("search-form");
+  const searchInput = document.getElementById("search-input");
+  const searchClear = document.getElementById("search-clear");
+  const searchResults = document.getElementById("search-results");
+  const circuitStatus = document.getElementById("circuit-status");
   const zoomIn = document.getElementById("zoom-in");
   const zoomOut = document.getElementById("zoom-out");
   const fitGraph = document.getElementById("fit-graph");
@@ -106,7 +125,13 @@
   let echo = loadEcho();
   let goal = loadGoal();
   let checkins = loadCheckins();
+  let plans = loadPlans();
+  let planRegion = "school";
   let checkinDay = localDateKey();
+  let searchQuery = "";
+  let searchNodeIds = [];
+  let focusNodeId = null;
+  let showOverdueOnly = false;
   let pulseUntil = 0;
   let pulseIds = [];
   let graphNodes = [];
@@ -123,14 +148,14 @@
   let pinchStart = null;
 
   const stars = [];
-  for (let i = 0; i < 220; i += 1) {
+  for (let i = 0; i < 90; i += 1) {
     const layer = i % 3;
     stars.push({
       x: Math.random(),
       y: Math.random(),
-      r: layer === 0 ? 0.45 : layer === 1 ? 0.85 : 1.35,
+      r: layer === 0 ? 0.4 : layer === 1 ? 0.7 : 1.05,
       s: 0.012 + layer * 0.018,
-      a: 0.22 + layer * 0.2,
+      a: 0.12 + layer * 0.1,
       layer: layer,
     });
   }
@@ -153,10 +178,10 @@
     meshLinks.length = 0;
     meshPulses.length = 0;
     const layers = [
-      { count: 280, depth: 0.14, spread: 2400 },
-      { count: 220, depth: 0.42, spread: 1800 },
-      { count: 180, depth: 0.78, spread: 1400 },
-      { count: 90, depth: 1.05, spread: 980 },
+      { count: 36, depth: 0.14, spread: 2400 },
+      { count: 28, depth: 0.42, spread: 1800 },
+      { count: 22, depth: 0.78, spread: 1400 },
+      { count: 12, depth: 1.05, spread: 980 },
     ];
     layers.forEach(function (layer, layerIndex) {
       for (let i = 0; i < layer.count; i += 1) {
@@ -185,21 +210,21 @@
           continue;
         }
         const dist = Math.hypot(origin.x - other.x, origin.y - other.y);
-        if (dist < 110) {
+        if (dist < 150) {
           nearest.push({ j: j, dist: dist });
         }
       }
       nearest.sort(function (a, b) {
         return a.dist - b.dist;
       });
-      nearest.slice(0, 5).forEach(function (item) {
+      nearest.slice(0, 2).forEach(function (item) {
         if (i < item.j) {
           meshLinks.push({ a: i, b: item.j, bend: (meshRand(i * 13 + item.j) - 0.5) * 56 });
         }
       });
     }
     motes.length = 0;
-    for (let i = 0; i < 160; i += 1) {
+    for (let i = 0; i < 36; i += 1) {
       motes.push({
         x: meshRand(i + 3.1),
         y: meshRand(i + 8.7),
@@ -219,7 +244,7 @@
         rgb: MESH_RGB[i % MESH_RGB.length],
       });
     }
-    for (let i = 0; i < Math.min(140, meshLinks.length); i += 1) {
+    for (let i = 0; i < Math.min(24, meshLinks.length); i += 1) {
       meshPulses.push({
         link: Math.floor(meshRand(i + 40) * meshLinks.length),
         speed: 0.00018 + meshRand(i + 80) * 0.00028,
@@ -254,7 +279,7 @@
       height
     );
     point.r = node.r * (0.55 + node.z * 0.7) * Math.min(1.3, camera.scale);
-    point.a = 0.1 + node.z * 0.38;
+    point.a = 0.05 + node.z * 0.14;
     return point;
   }
 
@@ -272,7 +297,7 @@
   buildMesh();
 
   function drawScreenWeb(width, height, time) {
-    const cell = 62;
+    const cell = 148;
     const halfW = width / Math.max(0.2, camera.scale) / 2 + cell;
     const halfH = height / Math.max(0.2, camera.scale) / 2 + cell;
     const minCol = Math.floor((camera.x - halfW) / cell);
@@ -301,19 +326,14 @@
       }
     }
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
     points.forEach(function (point, index) {
       const right = points[index + 1];
       const down = points[index + cols];
-      const diag = points[index + cols + 1];
-      [right, down, diag].forEach(function (other, linkIndex) {
+      [right, down].forEach(function (other, linkIndex) {
         if (!other) {
           return;
         }
         if (linkIndex === 0 && (index + 1) % cols === 0) {
-          return;
-        }
-        if (linkIndex === 2 && (index + 1) % cols === 0) {
           return;
         }
         ctx.beginPath();
@@ -324,13 +344,13 @@
           other.x,
           other.y
         );
-        ctx.strokeStyle = "rgba(150, 230, 255, " + (0.09 + point.depth * 0.12) + ")";
-        ctx.lineWidth = 0.75;
+        ctx.strokeStyle = "rgba(150, 230, 255, " + (0.028 + point.depth * 0.03) + ")";
+        ctx.lineWidth = 0.6;
         ctx.stroke();
       });
       ctx.beginPath();
-      ctx.fillStyle = "rgba(" + point.rgb + ", " + (0.28 + point.depth * 0.35) + ")";
-      ctx.arc(point.x, point.y, 0.8 + point.depth * 1.1, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(" + point.rgb + ", " + (0.1 + point.depth * 0.1) + ")";
+      ctx.arc(point.x, point.y, 0.55 + point.depth * 0.55, 0, Math.PI * 2);
       ctx.fill();
     });
     ctx.restore();
@@ -349,6 +369,7 @@
       text: String(item.text).slice(0, 800),
       createdAt: String(item.createdAt || ""),
       updatedAt: String(item.updatedAt || ""),
+      due: isDateKey(item.due) ? item.due : "",
     };
   }
 
@@ -413,7 +434,12 @@
 
   function saveNotes() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-    rebuildGraph(false);
+    if (searchQuery.trim()) {
+      renderSearch();
+    } else {
+      rebuildGraph(false);
+    }
+    renderCircuitStatus();
   }
 
   function emptyHabits() {
@@ -459,7 +485,12 @@
     localStorage.setItem(HABIT_KEY, JSON.stringify(habits));
     refreshButtons();
     syncHabitForm();
-    rebuildGraph(false);
+    if (searchQuery.trim()) {
+      renderSearch();
+    } else {
+      rebuildGraph(false);
+    }
+    renderCircuitStatus();
   }
 
   function neighbors(regionId) {
@@ -558,7 +589,8 @@
   }
 
   function circuitAlive() {
-    return Boolean(todayCheckin());
+    const plan = todayPlan();
+    return Boolean(todayCheckin() && plan && plan.done);
   }
 
   function circuitEnergy() {
@@ -581,6 +613,275 @@
     return date.toLocaleDateString();
   }
 
+  function cleanPlan(item) {
+    if (!item || typeof item !== "object" || !isDateKey(item.date)) {
+      return null;
+    }
+    const region = REGION_IDS.indexOf(item.region) !== -1 ? item.region : "";
+    const text = typeof item.text === "string" ? item.text.trim().slice(0, 80) : "";
+    if (!region || !text) {
+      return null;
+    }
+    return {
+      date: item.date,
+      region: region,
+      text: text,
+      done: Boolean(item.done),
+      doneAt: typeof item.doneAt === "string" ? item.doneAt : "",
+      savedAt: typeof item.savedAt === "string" ? item.savedAt : "",
+    };
+  }
+
+  function cleanPlans(parsed) {
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed && Array.isArray(parsed.entries)
+        ? parsed.entries
+        : parsed && typeof parsed === "object" && isDateKey(parsed.date)
+          ? [parsed]
+          : [];
+    const byDate = {};
+    list.forEach(function (item) {
+      const clean = cleanPlan(item);
+      if (clean) {
+        byDate[clean.date] = clean;
+      }
+    });
+    return Object.keys(byDate)
+      .sort()
+      .map(function (date) {
+        return byDate[date];
+      });
+  }
+
+  function loadPlans() {
+    try {
+      return cleanPlans(JSON.parse(localStorage.getItem(PLAN_KEY) || "null"));
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function savePlans() {
+    localStorage.setItem(PLAN_KEY, JSON.stringify(plans));
+  }
+
+  function planForDay(day) {
+    return plans.find(function (item) {
+      return item.date === day;
+    }) || null;
+  }
+
+  function todayPlan() {
+    return planForDay(localDateKey());
+  }
+
+  function upsertPlan(next) {
+    plans = plans.filter(function (item) {
+      return item.date !== next.date;
+    });
+    plans.push(next);
+    plans.sort(function (a, b) {
+      return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    });
+    savePlans();
+  }
+
+  function noteOverdue(note) {
+    return Boolean(note && isDateKey(note.due) && note.due < localDateKey());
+  }
+
+  function findNote(regionId, noteId) {
+    return (notes[regionId] || []).find(function (item) {
+      return item.id === noteId;
+    }) || null;
+  }
+
+  function visibleNotes(regionId) {
+    const list = notes[regionId] || [];
+    const picked = [];
+    const seen = {};
+    function take(note) {
+      if (!note || seen[note.id]) {
+        return;
+      }
+      seen[note.id] = true;
+      picked.push(note);
+    }
+    list.forEach(function (note) {
+      if (noteOverdue(note) || searchNodeIds.indexOf("note:" + regionId + ":" + note.id) !== -1) {
+        take(note);
+      }
+    });
+    list.slice(-NOTE_NODE_CAP).forEach(take);
+    return picked;
+  }
+
+  function lastSevenDays() {
+    const days = [];
+    const now = new Date();
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+      days.push(localDateKey(date));
+    }
+    return days;
+  }
+
+  function weekdayLabel(day) {
+    const parts = day.split("-");
+    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return date.toLocaleDateString(undefined, { weekday: "short" });
+  }
+
+  function renderWeek() {
+    const today = localDateKey();
+    weekView.innerHTML = "";
+    lastSevenDays().forEach(function (day) {
+      const logged = checkinForDay(day);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className =
+        "week-day" +
+        (logged ? " is-logged" : " is-missed") +
+        (day === today ? " is-today" : "");
+      button.setAttribute(
+        "aria-label",
+        weekdayLabel(day) +
+          " " +
+          formatDay(day) +
+          (logged ? ": " + logged.text : ": no update")
+      );
+      const name = document.createElement("strong");
+      name.textContent = weekdayLabel(day);
+      const state = document.createElement("span");
+      state.textContent = logged ? "Logged" : "Open";
+      button.appendChild(name);
+      button.appendChild(state);
+      button.addEventListener("click", function () {
+        if (logged) {
+          checkinLatest.hidden = false;
+          checkinLatest.textContent = formatDay(day) + ": " + logged.text;
+        } else {
+          checkinLatest.hidden = false;
+          checkinLatest.textContent = formatDay(day) + ": no daily update";
+        }
+      });
+      weekView.appendChild(button);
+    });
+  }
+
+  function renderPlan() {
+    const today = todayPlan();
+    if (today) {
+      planRegion = today.region;
+      if (document.activeElement !== planText) {
+        planText.value = today.text;
+      }
+      planChosen.hidden = false;
+      planChosen.classList.toggle("is-set", true);
+      planChosen.textContent =
+        regions[today.region].name +
+        " · " +
+        today.text +
+        (today.done ? " · done" : " · not done");
+      planDone.hidden = false;
+      planDone.textContent = today.done ? "Reopen step" : "Mark step done";
+      planSave.textContent = "Update step";
+    } else {
+      if (document.activeElement !== planText) {
+        planText.value = "";
+      }
+      planChosen.classList.remove("is-set");
+      planChosen.textContent = "No step chosen yet";
+      planDone.hidden = true;
+      planSave.textContent = "Save step";
+    }
+    planRegionButtons.forEach(function (button) {
+      button.classList.toggle(
+        "is-active",
+        button.getAttribute("data-region") === planRegion
+      );
+    });
+  }
+
+  function stampIsToday(value) {
+    if (!value) {
+      return false;
+    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+      return false;
+    }
+    return localDateKey(date) === localDateKey();
+  }
+
+  function relatedWorkDone() {
+    const plan = todayPlan();
+    if (!plan) {
+      return false;
+    }
+    if (habits[plan.region] && habits[plan.region].on) {
+      return true;
+    }
+    return (notes[plan.region] || []).some(function (note) {
+      return stampIsToday(note.updatedAt || note.createdAt);
+    });
+  }
+
+  function renderPathAction() {
+    const plan = todayPlan();
+    if (!plan) {
+      pathActionHelp.textContent =
+        "After you choose a step, open that area and add a note or log its habit. That work leads toward the goal.";
+      pathActionStatus.textContent = "Choose today's step first.";
+      pathActionStatus.classList.remove("is-done");
+      openStepRegion.hidden = true;
+      planDone.hidden = true;
+      return;
+    }
+    const area = regions[plan.region].name;
+    pathActionHelp.textContent =
+      "Open " + area + " and add a note or log " + habits[plan.region].name + ". That work leads toward " + goalLabel() + ".";
+    openStepRegion.hidden = false;
+    openStepRegion.textContent = "Open " + area;
+    planDone.hidden = false;
+    planDone.textContent = plan.done ? "Reopen today's step" : "Mark today's step done";
+    if (relatedWorkDone()) {
+      pathActionStatus.textContent = plan.done
+        ? area + " work is logged and today's step is done."
+        : area + " work is logged. Mark today's step done when it is finished.";
+      pathActionStatus.classList.add("is-done");
+    } else {
+      pathActionStatus.textContent =
+        "No note or habit yet in " + area + " for today's step.";
+      pathActionStatus.classList.remove("is-done");
+    }
+  }
+
+  function renderCircuitStatus() {
+    const plan = todayPlan();
+    const checkin = todayCheckin();
+    renderPathAction();
+    if (circuitAlive()) {
+      circuitStatus.textContent = "Today's step and update keep the goal circuit alive.";
+      circuitStatus.classList.add("is-alive");
+      return;
+    }
+    circuitStatus.classList.remove("is-alive");
+    if (!goal) {
+      circuitStatus.textContent = "Set the goal first. Every region leads toward it.";
+    } else if (!plan) {
+      circuitStatus.textContent = "Choose today's next step toward the goal.";
+    } else if (!plan.done && !checkin) {
+      circuitStatus.textContent =
+        "Mark today's step done and log the daily update to keep the goal circuit alive.";
+    } else if (!plan.done) {
+      circuitStatus.textContent = "Mark today's step done to keep the goal circuit alive.";
+    } else {
+      circuitStatus.textContent = "Log today's update to keep the goal circuit alive.";
+    }
+  }
+
   function renderCheckin() {
     const today = todayCheckin();
     const latest = latestCheckin();
@@ -598,7 +899,10 @@
       checkinLatest.hidden = true;
       checkinLatest.textContent = "";
     }
-    app.classList.toggle("is-circuit-dim", !today);
+    renderWeek();
+    renderPlan();
+    renderCircuitStatus();
+    app.classList.toggle("is-circuit-dim", !circuitAlive());
   }
 
   function syncCheckinDay() {
@@ -608,6 +912,10 @@
     }
     checkinDay = today;
     renderCheckin();
+    rebuildGraph(false);
+    if (activeRegion) {
+      renderNotes();
+    }
   }
 
   function loadGoal() {
@@ -634,6 +942,7 @@
       goalInput.value = goal;
     }
     rebuildGraph(false);
+    renderCircuitStatus();
   }
 
   function goalLabel() {
@@ -836,23 +1145,25 @@
         kind: "habit",
         rest: 72,
       });
-      notes[id].slice(-NOTE_NODE_CAP).forEach(function (note, index) {
+      visibleNotes(id).forEach(function (note, index) {
         const angle = -0.9 + index * 0.42;
+        const overdue = noteOverdue(note);
         addNode({
           id: "note:" + id + ":" + note.id,
           kind: "note",
           regionId: id,
           noteId: note.id,
           label: shortLabel(note.text, 18),
+          overdue: overdue,
           x: region.seed.x + Math.cos(angle) * 72,
           y: region.seed.y + Math.sin(angle) * 72,
           vx: 0,
           vy: 0,
-          radius: 5.2,
+          radius: overdue ? 6.4 : 5.2,
           mass: 0.7,
           placed: false,
-          color: region.color,
-          rgb: region.rgb,
+          color: overdue ? "#ffb4a8" : region.color,
+          rgb: overdue ? "255, 140, 122" : region.rgb,
         });
         nextLinks.push({
           a: "note:" + id + ":" + note.id,
@@ -952,15 +1263,33 @@
     const height = window.innerHeight;
     const topEl = document.querySelector(".top");
     const dockEl = document.querySelector(".dock");
-    const top = topEl ? topEl.getBoundingClientRect().bottom + 10 : 12;
+    const controls = document.querySelector(".graph-controls");
+    const topBox = topEl ? topEl.getBoundingClientRect() : null;
     const dockTop = dockEl ? dockEl.getBoundingClientRect().top : height;
-    const bottom = Math.max(12, height - dockTop + 10);
+    let bottom = Math.max(12, height - dockTop + 12);
+    let top = 12;
+    let left = 12;
     let right = 12;
+    if (topBox) {
+      if (width >= 720) {
+        left = Math.max(12, topBox.right + 12);
+      } else {
+        top = Math.max(12, topBox.bottom + 10);
+      }
+    }
+    if (controls) {
+      const box = controls.getBoundingClientRect();
+      const style = window.getComputedStyle(controls);
+      if (style.position === "fixed" && style.visibility !== "hidden") {
+        right = Math.max(right, width - box.left + 10);
+        top = Math.max(top, 12);
+      }
+    }
     if (app.classList.contains("is-open") && width >= 720) {
       const panelBox = panel.getBoundingClientRect();
-      right = Math.max(12, width - panelBox.left + 12);
+      right = Math.max(right, width - panelBox.left + 12);
     }
-    return { top: top, bottom: bottom, left: 12, right: right };
+    return { top: top, bottom: bottom, left: left, right: right };
   }
 
   function resize() {
@@ -988,18 +1317,20 @@
     let maxX = -Infinity;
     let maxY = -Infinity;
     graphNodes.forEach(function (node) {
-      minX = Math.min(minX, node.x - 36);
-      minY = Math.min(minY, node.y - 36);
-      maxX = Math.max(maxX, node.x + 36);
-      maxY = Math.max(maxY, node.y + 48);
+      const padX = node.kind === "goal" ? 64 : 52;
+      const padY = node.kind === "goal" ? 62 : 50;
+      minX = Math.min(minX, node.x - padX);
+      minY = Math.min(minY, node.y - 28);
+      maxX = Math.max(maxX, node.x + padX);
+      maxY = Math.max(maxY, node.y + padY);
     });
     const spanX = Math.max(40, maxX - minX);
     const spanY = Math.max(40, maxY - minY);
     camera.x = (minX + maxX) / 2;
     camera.y = (minY + maxY) / 2;
-    const fill = width >= 720 ? 0.84 : 0.72;
+    const fill = width >= 720 ? 0.86 : 0.8;
     camera.scale = Math.min(usableW / spanX, usableH / spanY) * fill;
-    camera.scale = Math.max(0.42, Math.min(width >= 720 ? 1.55 : 1.2, camera.scale));
+    camera.scale = Math.max(0.22, Math.min(width >= 720 ? 1.55 : 1.2, camera.scale));
     const usableMidX = inset.left + usableW / 2;
     const usableMidY = inset.top + usableH / 2;
     viewShift.x = usableMidX - width / 2;
@@ -1018,6 +1349,26 @@
     const topStyle = window.getComputedStyle(topEl);
     const dockStyle = window.getComputedStyle(dockEl);
     return topStyle.position === "fixed" && dockStyle.position === "fixed";
+  }
+
+  function watchHudSize() {
+    if (!window.ResizeObserver) {
+      return;
+    }
+    const observer = new ResizeObserver(function () {
+      if (viewHeld) {
+        return;
+      }
+      fitView();
+    });
+    const topEl = document.querySelector(".top");
+    const dockEl = document.querySelector(".dock");
+    if (topEl) {
+      observer.observe(topEl);
+    }
+    if (dockEl) {
+      observer.observe(dockEl);
+    }
   }
 
   function recoverFitAfterStyles() {
@@ -1084,6 +1435,21 @@
   }
 
   function nodeLit(node) {
+    if (searchNodeIds.length) {
+      if (searchNodeIds.indexOf(node.id) !== -1) {
+        return true;
+      }
+      if (node.kind === "region" && searchNodeIds.some(function (id) {
+        const hit = nodeById[id];
+        return hit && hit.regionId === node.id;
+      })) {
+        return true;
+      }
+      if (node.kind === "goal") {
+        return true;
+      }
+      return false;
+    }
     const focus = hoverId || activeRegion;
     if (!focus) {
       return true;
@@ -1282,6 +1648,28 @@
       ctx.arc(point.x, point.y, radius + 3.5, 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (node.overdue) {
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(255, 140, 122, 0.95)";
+      ctx.lineWidth = 1.8;
+      ctx.arc(point.x, point.y, radius + 6, 0, Math.PI * 2);
+      ctx.stroke();
+      if (!reduceMotion) {
+        const pulse = (Math.sin(time / 280) + 1) / 2;
+        ctx.beginPath();
+        ctx.strokeStyle = "rgba(255, 180, 140, " + (0.35 + pulse * 0.5) + ")";
+        ctx.lineWidth = 1.2;
+        ctx.arc(point.x, point.y, radius + 10 + pulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    if (searchNodeIds.indexOf(node.id) !== -1 || node.id === focusNodeId) {
+      ctx.beginPath();
+      ctx.strokeStyle = "#f4feff";
+      ctx.lineWidth = 2;
+      ctx.arc(point.x, point.y, radius + 9, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     if (active) {
       ctx.beginPath();
       ctx.strokeStyle = "#e9feff";
@@ -1370,7 +1758,6 @@
     });
 
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
     const layerSpans = [];
     meshNodes.forEach(function (node) {
       const key = node.spanX + "x" + node.spanY;
@@ -1403,13 +1790,9 @@
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.quadraticCurveTo(mx, my, b.x, b.y);
-            ctx.strokeStyle = "rgba(150, 230, 255, " + (0.1 + depth * 0.18) + ")";
-            ctx.lineWidth = depth > 0.6 ? 1.15 : 0.75;
+            ctx.strokeStyle = "rgba(150, 230, 255, " + (0.03 + depth * 0.045) + ")";
+            ctx.lineWidth = depth > 0.6 ? 0.85 : 0.55;
             ctx.stroke();
-            if (index % 5 === 0) {
-              ctx.strokeStyle = "rgba(" + meshNodes[link.a].rgb + ", " + (0.08 + depth * 0.12) + ")";
-              ctx.stroke();
-            }
           });
           tilePoints.forEach(function (point, index) {
             if (!point) {
@@ -1418,13 +1801,13 @@
             const node = meshNodes[index];
             projected.push(point);
             ctx.beginPath();
-            ctx.fillStyle = "rgba(" + node.rgb + ", " + Math.min(0.85, point.a + 0.18) + ")";
-            ctx.arc(point.x, point.y, Math.max(0.8, point.r), 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(" + node.rgb + ", " + Math.min(0.28, point.a + 0.06) + ")";
+            ctx.arc(point.x, point.y, Math.max(0.55, point.r * 0.72), 0, Math.PI * 2);
             ctx.fill();
-            if (node.z > 0.55) {
+            if (node.z > 0.7) {
               ctx.beginPath();
-              ctx.fillStyle = "rgba(" + node.rgb + ", 0.12)";
-              ctx.arc(point.x, point.y, point.r + 3.6, 0, Math.PI * 2);
+              ctx.fillStyle = "rgba(" + node.rgb + ", 0.05)";
+              ctx.arc(point.x, point.y, point.r + 2.2, 0, Math.PI * 2);
               ctx.fill();
             }
           });
@@ -1444,8 +1827,8 @@
               const my = (a.y + b.y) / 2 - link.bend * 0.08;
               const bead = pointOnCurve(a, { x: mx, y: my }, b, t);
               ctx.beginPath();
-              ctx.fillStyle = "rgba(220, 250, 255, 0.78)";
-              ctx.arc(bead.x, bead.y, 1.45, 0, Math.PI * 2);
+              ctx.fillStyle = "rgba(220, 250, 255, 0.28)";
+              ctx.arc(bead.x, bead.y, 1.1, 0, Math.PI * 2);
               ctx.fill();
             });
           }
@@ -1467,19 +1850,13 @@
         12
       );
       ctx.beginPath();
-      ctx.fillStyle = "rgba(" + mote.rgb + ", " + (0.18 + mote.z * 0.28) + ")";
-      ctx.arc(x, y, 0.7 + mote.z * 1.4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(" + mote.rgb + ", " + (0.08 + mote.z * 0.1) + ")";
+      ctx.arc(x, y, 0.55 + mote.z * 0.8, 0, Math.PI * 2);
       ctx.fill();
-      if (index % 7 === 0) {
-        ctx.beginPath();
-        ctx.fillStyle = "rgba(" + mote.rgb + ", 0.08)";
-        ctx.arc(x, y, 4 + mote.z * 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
     });
 
     const haze = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.min(width, height) * 0.5);
-    haze.addColorStop(0, "rgba(124, 240, 255, 0.07)");
+    haze.addColorStop(0, "rgba(124, 240, 255, 0.03)");
     haze.addColorStop(1, "rgba(124, 240, 255, 0)");
     ctx.fillStyle = haze;
     ctx.fillRect(0, 0, width, height);
@@ -1494,10 +1871,10 @@
         }
         const anchor = project(node);
         let linked = 0;
-        for (let i = 0; i < homeProjected.length && linked < 12; i += 1) {
+        for (let i = 0; i < homeProjected.length && linked < 3; i += 1) {
           const point = homeProjected[i];
           const dist = Math.hypot(point.x - anchor.x, point.y - anchor.y);
-          if (dist > 24 && dist < 170) {
+          if (dist > 24 && dist < 120) {
             ctx.beginPath();
             ctx.moveTo(anchor.x, anchor.y);
             ctx.quadraticCurveTo(
@@ -1506,7 +1883,7 @@
               point.x,
               point.y
             );
-            ctx.strokeStyle = "rgba(" + node.rgb + ", 0.28)";
+            ctx.strokeStyle = "rgba(" + node.rgb + ", 0.12)";
             ctx.lineWidth = 0.8;
             ctx.stroke();
             linked += 1;
@@ -1661,7 +2038,9 @@
       const active =
         node.id === hoverId ||
         node.id === activeRegion ||
-        (focusNoteId && node.noteId === focusNoteId);
+        (focusNoteId && node.noteId === focusNoteId) ||
+        node.id === focusNodeId ||
+        searchNodeIds.indexOf(node.id) !== -1;
       drawNodeShape(point, node, lit, active, time);
     });
     ordered.forEach(function (node) {
@@ -1672,6 +2051,9 @@
         node.kind === "goal" ||
         node.id === hoverId ||
         (activeRegion && node.regionId === activeRegion) ||
+        node.overdue ||
+        searchNodeIds.indexOf(node.id) !== -1 ||
+        node.id === focusNodeId ||
         (camera.scale > 1.18 && (node.kind === "habit" || node.kind === "note"));
       if (showLabel && height > 90) {
         const label =
@@ -1746,6 +2128,7 @@
   function resetNoteForm() {
     editingId = null;
     noteInput.value = "";
+    noteDue.value = "";
     noteSave.textContent = "Save note";
     noteCancel.hidden = true;
   }
@@ -1756,6 +2139,12 @@
       return;
     }
     const list = notes[activeRegion];
+    const overdueCount = list.filter(noteOverdue).length;
+    noteOverdueFilter.hidden = overdueCount === 0;
+    noteOverdueFilter.textContent = showOverdueOnly
+      ? "Show all notes"
+      : "Show overdue (" + overdueCount + ")";
+    noteOverdueFilter.classList.toggle("is-active", showOverdueOnly);
     if (list.length === 0) {
       const empty = document.createElement("li");
       empty.className = "note-item";
@@ -1763,16 +2152,46 @@
       noteList.appendChild(empty);
       return;
     }
-    list
+    const shown = list
       .slice()
       .reverse()
-      .forEach(function (item) {
+      .filter(function (item) {
+        return !showOverdueOnly || noteOverdue(item);
+      })
+      .sort(function (a, b) {
+        const aDue = noteOverdue(a) ? 0 : 1;
+        const bDue = noteOverdue(b) ? 0 : 1;
+        return aDue - bDue;
+      });
+    if (shown.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "note-item";
+      empty.textContent = "No overdue notes in this region.";
+      noteList.appendChild(empty);
+      return;
+    }
+    shown.forEach(function (item) {
+        const overdue = noteOverdue(item);
         const li = document.createElement("li");
-        li.className = "note-item" + (focusNoteId === item.id ? " is-focus" : "");
+        li.className =
+          "note-item" +
+          (focusNoteId === item.id ? " is-focus" : "") +
+          (overdue ? " is-overdue" : "");
         li.setAttribute("data-note-id", item.id);
         const text = document.createElement("p");
         text.className = "note-text";
         text.textContent = item.text;
+        if (item.due) {
+          const due = document.createElement("p");
+          due.className = "note-due";
+          due.textContent = overdue
+            ? "Overdue · " + formatDay(item.due)
+            : "Due " + formatDay(item.due);
+          li.appendChild(text);
+          li.appendChild(due);
+        } else {
+          li.appendChild(text);
+        }
         const meta = document.createElement("div");
         meta.className = "note-meta";
         const time = document.createElement("span");
@@ -1786,6 +2205,7 @@
         edit.addEventListener("click", function () {
           editingId = item.id;
           noteInput.value = item.text;
+          noteDue.value = item.due || "";
           noteSave.textContent = "Update note";
           noteCancel.hidden = false;
           noteInput.focus();
@@ -1812,7 +2232,6 @@
         actions.appendChild(del);
         meta.appendChild(time);
         meta.appendChild(actions);
-        li.appendChild(text);
         li.appendChild(meta);
         noteList.appendChild(li);
       });
@@ -1847,6 +2266,9 @@
 
   function showPanel(regionId, noteId) {
     const region = regions[regionId];
+    if (activeRegion !== regionId) {
+      showOverdueOnly = false;
+    }
     activeRegion = regionId;
     focusNoteId = noteId || null;
     app.classList.add("is-open");
@@ -1854,6 +2276,10 @@
     panelActions.hidden = false;
     panelKicker.textContent = region.kicker;
     panelTitle.textContent = region.name;
+    if (panelGoalHelp) {
+      panelGoalHelp.textContent =
+        "Notes and habits in " + region.name + " lead toward " + goalLabel() + ".";
+    }
     if (region.extra) {
       panelExtra.hidden = false;
       panelExtra.textContent = region.extra;
@@ -1873,17 +2299,103 @@
     syncHabitForm();
     renderNotes();
     panel.scrollTop = 0;
+    const overdueNote = noteList.querySelector(".note-item.is-overdue");
     if (focusNoteId) {
       const focused = noteList.querySelector('[data-note-id="' + focusNoteId + '"]');
       if (focused) {
         focused.scrollIntoView({ block: "nearest" });
       }
+    } else if (overdueNote) {
+      overdueNote.scrollIntoView({ block: "nearest" });
     }
+  }
+
+  function focusGraphNode(nodeId) {
+    const node = nodeById[nodeId];
+    if (!node) {
+      return;
+    }
+    focusNodeId = node.id;
+    camera.x = node.x;
+    camera.y = node.y;
+    camera.scale = Math.max(camera.scale, window.innerWidth >= 720 ? 1.15 : 1);
+    viewHeld = true;
+    openGraphNode(node);
+  }
+
+  function collectSearchHits(query) {
+    const needle = String(query || "").trim().toLowerCase();
+    const hits = [];
+    if (!needle) {
+      return hits;
+    }
+    REGION_IDS.forEach(function (regionId) {
+      const habit = habits[regionId];
+      if (habit && habit.name.toLowerCase().indexOf(needle) !== -1) {
+        hits.push({
+          kind: "habit",
+          regionId: regionId,
+          nodeId: "habit:" + regionId,
+          label: regions[regionId].name + " habit · " + habit.name,
+        });
+      }
+      (notes[regionId] || []).forEach(function (note) {
+        if (note.text.toLowerCase().indexOf(needle) !== -1) {
+          hits.push({
+            kind: "note",
+            regionId: regionId,
+            noteId: note.id,
+            nodeId: "note:" + regionId + ":" + note.id,
+            label: regions[regionId].name + " note · " + shortLabel(note.text, 42),
+          });
+        }
+      });
+    });
+    return hits;
+  }
+
+  function renderSearch() {
+    const hits = collectSearchHits(searchQuery);
+    searchNodeIds = hits.map(function (hit) {
+      return hit.nodeId;
+    });
+    searchResults.innerHTML = "";
+    if (!searchQuery.trim()) {
+      searchResults.hidden = true;
+      rebuildGraph(false);
+      return;
+    }
+    searchResults.hidden = false;
+    if (hits.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "note-item";
+      empty.textContent = "No matching notes or habits.";
+      searchResults.appendChild(empty);
+    } else {
+      hits.forEach(function (hit) {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "search-hit";
+        button.textContent = hit.label;
+        button.addEventListener("click", function () {
+          rebuildGraph(false);
+          if (!nodeById[hit.nodeId]) {
+            rebuildGraph(false);
+          }
+          focusGraphNode(hit.nodeId);
+        });
+        item.appendChild(button);
+        searchResults.appendChild(item);
+      });
+    }
+    rebuildGraph(false);
   }
 
   function clearPanel() {
     activeRegion = null;
     focusNoteId = null;
+    focusNodeId = null;
     app.classList.remove("is-open");
     panel.hidden = true;
     panelActions.hidden = true;
@@ -1915,12 +2427,13 @@
   function exportData() {
     return {
       app: "life-map",
-      version: 4,
+      version: 5,
       savedAt: new Date().toISOString(),
       goal: goal,
       notes: notes,
       habits: habits,
       checkins: checkins,
+      plans: plans,
       echo: echo,
       layout: layout,
     };
@@ -1938,7 +2451,7 @@
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    setStatus("Saved a JSON file of the goal, notes, habits, and daily updates.");
+    setStatus("Saved a JSON file of the goal, notes, habits, daily updates, plan, and due dates.");
   }
 
   function applyLoaded(parsed) {
@@ -1953,8 +2466,17 @@
     const nextCheckins = Object.prototype.hasOwnProperty.call(parsed, "checkins")
       ? cleanCheckins(parsed.checkins)
       : null;
-    if (!nextNotes && !nextHabits && nextGoal === null && nextCheckins === null) {
-      throw new Error("That file has no goal, notes, habits, or daily updates.");
+    const nextPlans = Object.prototype.hasOwnProperty.call(parsed, "plans")
+      ? cleanPlans(parsed.plans)
+      : null;
+    if (
+      !nextNotes &&
+      !nextHabits &&
+      nextGoal === null &&
+      nextCheckins === null &&
+      nextPlans === null
+    ) {
+      throw new Error("That file has no goal, notes, habits, daily updates, or plan.");
     }
     if (nextGoal !== null) {
       saveGoal(nextGoal);
@@ -1971,6 +2493,12 @@
     if (nextCheckins) {
       checkins = nextCheckins;
       saveCheckins();
+    }
+    if (nextPlans) {
+      plans = nextPlans;
+      savePlans();
+    }
+    if (nextCheckins || nextPlans) {
       renderCheckin();
     }
     if (parsed.echo && typeof parsed.echo.message === "string") {
@@ -1994,7 +2522,7 @@
       syncHabitForm();
       renderNotes();
     }
-    setStatus("Loaded the goal, notes, habits, and daily updates from the file.");
+    setStatus("Loaded the goal, notes, habits, daily updates, plan, and due dates from the file.");
   }
 
   function zoomBy(factor, origin) {
@@ -2178,11 +2706,108 @@
     checkinDay = day;
     renderCheckin();
     saveEcho({
-      message: "Today's update keeps the circuit toward " + goalLabel() + " alive.",
+      message: circuitAlive()
+        ? "Today's step and update keep the circuit toward " + goalLabel() + " alive."
+        : "Today's update is logged. Finish today's step to keep the circuit alive.",
       affected: REGION_IDS.slice(),
     });
     pulseIds = REGION_IDS.concat(["goal"]);
     pulseUntil = Date.now() + 1600;
+  });
+
+  planRegionButtons.forEach(function (button) {
+    button.addEventListener("click", function () {
+      planRegion = button.getAttribute("data-region");
+      planRegionButtons.forEach(function (item) {
+        item.classList.toggle(
+          "is-active",
+          item.getAttribute("data-region") === planRegion
+        );
+      });
+    });
+  });
+
+  planForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    const text = planText.value.trim().slice(0, 80);
+    if (!text || REGION_IDS.indexOf(planRegion) === -1) {
+      return;
+    }
+    const previous = todayPlan();
+    upsertPlan({
+      date: localDateKey(),
+      region: planRegion,
+      text: text,
+      done: previous ? previous.done : false,
+      doneAt: previous ? previous.doneAt : "",
+      savedAt: new Date().toISOString(),
+    });
+    renderCheckin();
+    saveEcho({
+      message: circuitAlive()
+        ? "Today's step and update keep the circuit toward " + goalLabel() + " alive."
+        : "Today's step is set. Finish it and log the daily update to keep the circuit alive.",
+      affected: [planRegion, "goal"],
+    });
+    pulseIds = [planRegion, "goal"];
+    pulseUntil = Date.now() + 1600;
+  });
+
+  planDone.addEventListener("click", function () {
+    const today = todayPlan();
+    if (!today) {
+      return;
+    }
+    upsertPlan({
+      date: today.date,
+      region: today.region,
+      text: today.text,
+      done: !today.done,
+      doneAt: today.done ? "" : new Date().toISOString(),
+      savedAt: today.savedAt,
+    });
+    renderCheckin();
+    saveEcho({
+      message: circuitAlive()
+        ? "Today's step and update keep the circuit toward " + goalLabel() + " alive."
+        : today.done
+          ? "Today's step is open again. The circuit stays dim until the step and update are both done."
+          : "Today's step is done. Log the daily update to keep the circuit alive.",
+      affected: [today.region, "goal"],
+    });
+    pulseIds = [today.region, "goal"];
+    pulseUntil = Date.now() + 1600;
+  });
+
+  searchForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+  });
+
+  searchInput.addEventListener("input", function () {
+    searchQuery = searchInput.value;
+    renderSearch();
+  });
+
+  searchClear.addEventListener("click", function () {
+    searchQuery = "";
+    searchInput.value = "";
+    searchNodeIds = [];
+    focusNodeId = null;
+    searchResults.hidden = true;
+    searchResults.innerHTML = "";
+    rebuildGraph(false);
+  });
+
+  noteOverdueFilter.addEventListener("click", function () {
+    showOverdueOnly = !showOverdueOnly;
+    renderNotes();
+  });
+
+  openStepRegion.addEventListener("click", function () {
+    const plan = todayPlan();
+    if (plan) {
+      showPanel(plan.region);
+    }
   });
 
   closeBtn.addEventListener("click", clearPanel);
@@ -2274,6 +2899,7 @@
           text: text.slice(0, 800),
           createdAt: note.createdAt,
           updatedAt: new Date().toISOString(),
+          due: isDateKey(noteDue.value) ? noteDue.value : "",
         };
       });
       saveNotes();
@@ -2287,6 +2913,7 @@
       text: text.slice(0, 800),
       createdAt: new Date().toISOString(),
       updatedAt: "",
+      due: isDateKey(noteDue.value) ? noteDue.value : "",
     });
     resetNoteForm();
     saveNotes();
@@ -2323,5 +2950,6 @@
   resize();
   resizeField();
   watchLateStyles();
+  watchHudSize();
   tick();
 })();

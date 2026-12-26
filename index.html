@@ -33,8 +33,13 @@
         <h1>Life Map</h1>
       </div>
       <p class="hint" id="hint">Drag empty space to move the field. Drag a node to place it. Tap a node to open it.</p>
-      <form class="goal-form" id="goal-form">
-        <label class="field-label" for="goal-input">Ultimate goal</label>
+      <p class="path-lead">Today's path toward the goal</p>
+      <p class="circuit-status" id="circuit-status">Set the goal first. Every region leads toward it.</p>
+
+      <form class="goal-form path-step" id="goal-form">
+        <p class="path-num">1. Set the goal</p>
+        <label class="field-label" for="goal-input">What are you working toward?</label>
+        <p class="field-help">School, Money, Health, and Plans all lead toward this goal.</p>
         <div class="goal-row">
           <input
             id="goal-input"
@@ -47,8 +52,44 @@
           <button type="submit" class="primary">Save goal</button>
         </div>
       </form>
-      <form class="checkin-form" id="checkin-form">
-        <label class="field-label" for="checkin-input">Daily update</label>
+
+      <form class="plan-form path-step" id="plan-form">
+        <p class="path-num">2. Choose today's next step</p>
+        <label class="field-label" for="plan-text">What is one next step for today?</label>
+        <p class="field-help">Pick the area, then name the step that moves you toward the goal.</p>
+        <div class="plan-regions" role="group" aria-label="Area for today's next step">
+          <button type="button" class="plan-region" data-region="school">School</button>
+          <button type="button" class="plan-region" data-region="money">Money</button>
+          <button type="button" class="plan-region" data-region="health">Health</button>
+          <button type="button" class="plan-region" data-region="plans">Plans</button>
+        </div>
+        <div class="plan-row">
+          <input
+            id="plan-text"
+            name="plan"
+            type="text"
+            maxlength="80"
+            autocomplete="off"
+            placeholder="Today's next step"
+          />
+          <button type="submit" class="primary" id="plan-save">Save step</button>
+        </div>
+        <p class="plan-chosen" id="plan-chosen">No step chosen yet</p>
+      </form>
+
+      <section class="path-step" id="path-action">
+        <p class="path-num">3. Do the related note or habit</p>
+        <p class="field-label">Work in the same area as today's step</p>
+        <p class="field-help" id="path-action-help">After you choose a step, open that area and add a note or log its habit. That work leads toward the goal.</p>
+        <p class="path-action-status" id="path-action-status">Choose today's step first.</p>
+        <button type="button" class="quiet" id="open-step-region" hidden>Open this area</button>
+        <button type="button" class="quiet" id="plan-done" hidden>Mark today's step done</button>
+      </section>
+
+      <form class="checkin-form path-step" id="checkin-form">
+        <p class="path-num">4. Log the daily update</p>
+        <label class="field-label" for="checkin-input">What did you do today?</label>
+        <p class="field-help">A short update, plus today's finished step, keeps the goal circuit alive.</p>
         <div class="checkin-row">
           <input
             id="checkin-input"
@@ -60,17 +101,30 @@
           />
           <button type="submit" class="primary" id="checkin-save">Log today</button>
         </div>
-        <p class="checkin-status" id="checkin-status">Today not logged</p>
+        <p class="checkin-status" id="checkin-status" hidden>Today not logged</p>
         <p class="checkin-latest" id="checkin-latest" hidden></p>
+        <p class="field-help">Last seven days of daily updates</p>
+        <div class="week-view" id="week-view" aria-label="Last seven days of daily updates"></div>
+      </form>
+
+      <form class="search-form" id="search-form">
+        <label class="field-label" for="search-input">Find a note or habit</label>
+        <p class="field-help">Search highlights a match on the map and can open it. It does not change the goal.</p>
+        <div class="search-row">
+          <input
+            id="search-input"
+            name="search"
+            type="search"
+            maxlength="80"
+            autocomplete="off"
+            placeholder="Words from a note or habit"
+          />
+          <button type="button" class="quiet" id="search-clear">Clear</button>
+        </div>
+        <ul class="search-results" id="search-results" hidden></ul>
       </form>
       <p class="echo" id="echo" hidden></p>
     </header>
-
-    <div class="graph-controls" aria-label="Graph view">
-      <button type="button" class="quiet" id="zoom-out" aria-label="Zoom out">−</button>
-      <button type="button" class="quiet" id="zoom-in" aria-label="Zoom in">+</button>
-      <button type="button" class="quiet" id="fit-graph">Fit</button>
-    </div>
 
     <section
       class="panel holo"
@@ -89,15 +143,25 @@
         </div>
       </div>
 
+      <p class="field-help" id="panel-goal-help">Notes and habits in this area lead toward the goal.</p>
+      <div class="note-tools">
+        <button type="button" class="quiet" id="note-overdue-filter" hidden>
+          Show overdue
+        </button>
+      </div>
+      <ul class="note-list" id="note-list"></ul>
       <form class="note-form" id="note-form">
-        <label class="field-label" for="note-input">Note</label>
+        <label class="field-label" for="note-input">Write a note for this area</label>
+        <p class="field-help">A saved note stays on this node and can carry a due date.</p>
         <textarea
           id="note-input"
           name="note"
           rows="2"
           maxlength="800"
-          placeholder="Type a note for this region"
+          placeholder="What should this area remember?"
         ></textarea>
+        <label class="field-label" for="note-due">When is this note due?</label>
+        <input id="note-due" name="due" type="date" />
         <button type="submit" class="primary" id="note-save">Save note</button>
         <button type="button" class="quiet" id="note-cancel" hidden>
           Cancel edit
@@ -105,7 +169,8 @@
       </form>
 
       <form class="habit-form" id="habit-form">
-        <label class="field-label" for="habit-name">Habit</label>
+        <label class="field-label" for="habit-name">Daily habit for this area</label>
+        <p class="field-help">Logging the habit marks today's related work for this area.</p>
         <input
           id="habit-name"
           name="habit"
@@ -115,28 +180,32 @@
           placeholder="Name this habit"
         />
         <div class="habit-actions">
-          <button type="submit" class="quiet">Save habit</button>
+          <button type="submit" class="quiet">Save habit name</button>
           <button type="button" class="primary" id="habit-log">Log habit</button>
         </div>
         <p class="habit-state" id="habit-state">Not logged</p>
       </form>
 
       <div class="links">
-        <p class="links-title">Links</p>
+        <p class="links-title">How this area connects</p>
         <ul class="link-list" id="link-list"></ul>
       </div>
 
-      <ul class="note-list" id="note-list"></ul>
       <p class="panel-extra" id="panel-extra" hidden></p>
       <p class="privacy">
-        Notes, habits, and daily updates stay in this browser. They are not uploaded.
+        Notes, habits, daily updates, the daily plan, and due dates stay in this browser. They are not uploaded.
       </p>
     </section>
 
     <div class="dock">
+      <div class="graph-controls" aria-label="Graph view">
+        <button type="button" class="quiet" id="zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" class="quiet" id="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" class="quiet" id="fit-graph">Fit</button>
+      </div>
       <div class="tools">
-        <button type="button" class="quiet" id="save-json">Save JSON</button>
-        <label class="quiet file-label" for="load-json">Load JSON</label>
+        <button type="button" class="quiet" id="save-json" title="Download a copy of the goal, notes, habits, updates, and plan">Save JSON</button>
+        <label class="quiet file-label" for="load-json" title="Read a saved copy back into this browser">Load JSON</label>
         <input
           id="load-json"
           type="file"
