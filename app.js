@@ -1263,23 +1263,26 @@
     const height = window.innerHeight;
     const topEl = document.querySelector(".top");
     const dockEl = document.querySelector(".dock");
+    const controls = document.querySelector(".graph-controls");
     const topBox = topEl ? topEl.getBoundingClientRect() : null;
     const dockTop = dockEl ? dockEl.getBoundingClientRect().top : height;
-    const bottom = Math.max(12, height - dockTop + 10);
+    let bottom = Math.max(12, height - dockTop + 12);
     let top = 12;
     let left = 12;
     let right = 12;
     if (topBox) {
       if (width >= 720) {
         left = Math.max(12, topBox.right + 12);
-        right = Math.max(right, 72);
       } else {
-        top = topBox.bottom + 10;
-        const controls = document.querySelector(".graph-controls");
-        if (controls) {
-          const box = controls.getBoundingClientRect();
-          right = Math.max(right, width - box.left + 8);
-        }
+        top = Math.max(12, topBox.bottom + 10);
+      }
+    }
+    if (controls) {
+      const box = controls.getBoundingClientRect();
+      const style = window.getComputedStyle(controls);
+      if (style.position === "fixed" && style.visibility !== "hidden") {
+        right = Math.max(right, width - box.left + 10);
+        top = Math.max(top, 12);
       }
     }
     if (app.classList.contains("is-open") && width >= 720) {
@@ -1314,16 +1317,18 @@
     let maxX = -Infinity;
     let maxY = -Infinity;
     graphNodes.forEach(function (node) {
-      minX = Math.min(minX, node.x - 36);
-      minY = Math.min(minY, node.y - 36);
-      maxX = Math.max(maxX, node.x + 36);
-      maxY = Math.max(maxY, node.y + 48);
+      const padX = node.kind === "goal" ? 64 : 52;
+      const padY = node.kind === "goal" ? 62 : 50;
+      minX = Math.min(minX, node.x - padX);
+      minY = Math.min(minY, node.y - 28);
+      maxX = Math.max(maxX, node.x + padX);
+      maxY = Math.max(maxY, node.y + padY);
     });
     const spanX = Math.max(40, maxX - minX);
     const spanY = Math.max(40, maxY - minY);
     camera.x = (minX + maxX) / 2;
     camera.y = (minY + maxY) / 2;
-    const fill = width >= 720 ? 0.84 : 0.72;
+    const fill = width >= 720 ? 0.86 : 0.8;
     camera.scale = Math.min(usableW / spanX, usableH / spanY) * fill;
     camera.scale = Math.max(0.22, Math.min(width >= 720 ? 1.55 : 1.2, camera.scale));
     const usableMidX = inset.left + usableW / 2;
@@ -1344,6 +1349,26 @@
     const topStyle = window.getComputedStyle(topEl);
     const dockStyle = window.getComputedStyle(dockEl);
     return topStyle.position === "fixed" && dockStyle.position === "fixed";
+  }
+
+  function watchHudSize() {
+    if (!window.ResizeObserver) {
+      return;
+    }
+    const observer = new ResizeObserver(function () {
+      if (viewHeld) {
+        return;
+      }
+      fitView();
+    });
+    const topEl = document.querySelector(".top");
+    const dockEl = document.querySelector(".dock");
+    if (topEl) {
+      observer.observe(topEl);
+    }
+    if (dockEl) {
+      observer.observe(dockEl);
+    }
   }
 
   function recoverFitAfterStyles() {
@@ -2274,11 +2299,14 @@
     syncHabitForm();
     renderNotes();
     panel.scrollTop = 0;
+    const overdueNote = noteList.querySelector(".note-item.is-overdue");
     if (focusNoteId) {
       const focused = noteList.querySelector('[data-note-id="' + focusNoteId + '"]');
       if (focused) {
         focused.scrollIntoView({ block: "nearest" });
       }
+    } else if (overdueNote) {
+      overdueNote.scrollIntoView({ block: "nearest" });
     }
   }
 
@@ -2922,5 +2950,6 @@
   resize();
   resizeField();
   watchLateStyles();
+  watchHudSize();
   tick();
 })();

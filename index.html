@@ -126,12 +126,6 @@
       <p class="echo" id="echo" hidden></p>
     </header>
 
-    <div class="graph-controls" aria-label="Graph view">
-      <button type="button" class="quiet" id="zoom-out" aria-label="Zoom out">−</button>
-      <button type="button" class="quiet" id="zoom-in" aria-label="Zoom in">+</button>
-      <button type="button" class="quiet" id="fit-graph">Fit</button>
-    </div>
-
     <section
       class="panel holo"
       id="panel"
@@ -150,6 +144,12 @@
       </div>
 
       <p class="field-help" id="panel-goal-help">Notes and habits in this area lead toward the goal.</p>
+      <div class="note-tools">
+        <button type="button" class="quiet" id="note-overdue-filter" hidden>
+          Show overdue
+        </button>
+      </div>
+      <ul class="note-list" id="note-list"></ul>
       <form class="note-form" id="note-form">
         <label class="field-label" for="note-input">Write a note for this area</label>
         <p class="field-help">A saved note stays on this node and can carry a due date.</p>
@@ -162,11 +162,6 @@
         ></textarea>
         <label class="field-label" for="note-due">When is this note due?</label>
         <input id="note-due" name="due" type="date" />
-        <div class="note-tools">
-          <button type="button" class="quiet" id="note-overdue-filter" hidden>
-            Show overdue
-          </button>
-        </div>
         <button type="submit" class="primary" id="note-save">Save note</button>
         <button type="button" class="quiet" id="note-cancel" hidden>
           Cancel edit
@@ -196,7 +191,6 @@
         <ul class="link-list" id="link-list"></ul>
       </div>
 
-      <ul class="note-list" id="note-list"></ul>
       <p class="panel-extra" id="panel-extra" hidden></p>
       <p class="privacy">
         Notes, habits, daily updates, the daily plan, and due dates stay in this browser. They are not uploaded.
@@ -204,6 +198,11 @@
     </section>
 
     <div class="dock">
+      <div class="graph-controls" aria-label="Graph view">
+        <button type="button" class="quiet" id="zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" class="quiet" id="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" class="quiet" id="fit-graph">Fit</button>
+      </div>
       <div class="tools">
         <button type="button" class="quiet" id="save-json" title="Download a copy of the goal, notes, habits, updates, and plan">Save JSON</button>
         <label class="quiet file-label" for="load-json" title="Read a saved copy back into this browser">Load JSON</label>
