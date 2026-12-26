@@ -1,5 +1,5 @@
 :root {
-  --bg: #050507;
+  --bg: #02040a;
   --ink: #e7fbff;
   --muted: #8fb4c4;
   --line: rgba(124, 240, 255, 0.28);
@@ -28,9 +28,9 @@ body {
   overflow: hidden;
   background-color: var(--bg);
   background-image:
-    radial-gradient(120% 70% at 18% -8%, rgba(255, 255, 255, 0.07), transparent 46%),
-    radial-gradient(90% 60% at 88% 108%, rgba(160, 190, 210, 0.05), transparent 42%),
-    linear-gradient(168deg, #121216 0%, #070709 42%, #040405 100%);
+    radial-gradient(90% 70% at 50% 38%, rgba(18, 36, 64, 0.42), transparent 58%),
+    radial-gradient(70% 50% at 82% 18%, rgba(48, 28, 78, 0.16), transparent 52%),
+    linear-gradient(180deg, #050814 0%, #02040a 48%, #010206 100%);
   color: var(--ink);
   font-family: "Segoe UI", system-ui, sans-serif;
 }
@@ -40,8 +40,7 @@ body {
 }
 
 .field,
-.network,
-.scan {
+.network {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -62,19 +61,6 @@ body {
 
 .network.is-dragging {
   cursor: grabbing;
-}
-
-.scan {
-  z-index: 2;
-  pointer-events: none;
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      rgba(124, 240, 255, 0.03) 0 1px,
-      transparent 1px 4px
-    );
-  mix-blend-mode: screen;
-  opacity: 0.16;
 }
 
 .holo {
@@ -702,12 +688,6 @@ body.is-open .dock {
   color: var(--muted);
   font-size: 0.64rem;
   letter-spacing: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scan {
-    opacity: 0.16;
-  }
 }
 
 @media (max-width: 719px) {
